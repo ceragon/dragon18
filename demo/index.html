@@ -5,22 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>见题拆题之降题十八掌 · 软件 Demo</title>
 <!--
-拍引擎与舞台骨架(issue #38):片头卡 + 六段导轨 + 拍引擎 + 键盘推进 + ?beat=N 直达
-+ 1920×1080 等比缩放纯舞台。拍 1 使命开场(#39)、拍 2–3 硬件示意(#40)、
-拍 4–5 见题(#41:演示题呈现 + 先判断作答拍)、拍 6 拆题·判断(#42:错因四选一作答拍
-+ 答后 46 与 39 并排对比)、拍 7 演示回复块(#44:四要素槽位占位,待 #43 换真)、
-拍 8 正式版流程示意(#44:四节点管线)、拍 9–10 练习两拍(#45:引导练习四选一 +
-独立解题交数字,均为作答拍)、拍 11 招式速查卡(#46:翻面定格收尾拍)、
-拍 12–13 问辩附页(#47:导轨外三样事实道具,提示词与真实输出占位待 #43 换真)已补全。
-拍 9 引导练习自动演示含一次选错再纠正(#48)。
-URL 参数:?beat=N 任意拍直达;record=1 保留(指针不进画面,视口导航全关);?auto=1
-自动演示一遍走完(#48,作答标「预设演示」,键盘任意输入接管);?notes=1 或按 N 唤出 /
-隐藏当前拍解说词草稿(#49:嵌在每拍数据里,标「草稿 · 待确认」,默认不进画面)。
-视口翻拍(issue #53):非 record 全设备常驻右下「‹ 上一拍」「下一拍 ›」两钮,
-语义同键盘 step(gating、首末禁用置灰);导轨整列可点,按触点 Y 吸附最近段跳该段
-第一拍(作答未答也可跳);点按导航接管自动演示;均屏幕像素不进舞台坐标系。
-字体子集内嵌(#50):思源宋体(标题)/思源黑体(正文)按页内全文本子集化内嵌,
-file:// 双击离线可用;文案更新后重跑 scripts/embed-fonts.py(见 FONT-SUBSET 块)。
+正式软件 Demo（参照选定方案 C「四步审卷」改版）：
+1. 录入试卷 → 2. 整页判题 → 3. 错题红笔解析 → 4. 同类练手。
+- 采用试卷质感（印刷题干 + 蓝黑学生作答 + 红笔 ✓/✗ 批改与波浪线标错步）。
+- 去掉用户手动选掌，改为 AI 自动匹配掌位（当前为预置演示，正式版由大模型自动匹配）。
+- 硬件设计示意（行空板 K10 未实物制作）、录入/OCR/切题/判题管线（尚未实现，本地选图仅做浏览器内存预览）、
+  占位回复（待换真实输出）与制作归属收在右上角「硬件与真实进度说明」弹窗中，如实区分演示数据与未实现部分。
+- 保留原字体子集内嵌块（FONT-SUBSET），离线双击可用；若需重算字集可重跑 scripts/embed-fonts.py。
 -->
 <style id="font-subsets">
 /* FONT-SUBSET-BEGIN */
@@ -35,1028 +26,608 @@ file:// 双击离线可用;文案更新后重跑 scripts/embed-fonts.py(见 FONT
 /* FONT-SUBSET-END */
 </style>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#111;overflow:hidden}
-#vp{position:fixed;inset:0;overflow:hidden}
-#scaler{position:absolute;left:50%;top:50%;width:1920px;height:1080px;margin:-540px 0 0 -960px;transform-origin:center center}
-.stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--navy);
- --bg:#f4f1ea;--card:#fffdf8;--navy:#14213d;--mut:#6b7385;--line:#d9d3c5;--coral:#ef5b3f;--teal:#0f8b8d;--sun:#ffc43d;
- --serif:"Source Han Serif SC","Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
- --sans:"Source Han Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
- font-family:var(--sans)}
-.stage[data-record="1"],.stage[data-record="1"] *{cursor:none}
-.stage::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
- background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
- background-size:60px 60px;mask-image:radial-gradient(ellipse at 60% 50%,#000 20%,transparent 80%)}
+:root {
+  --desk: #e9e6de;
+  --paper: #fdfcf8;
+  --ink: #1f2328;
+  --mut: #6b7078;
+  --rule: #d5d0c5;
+  --rule-strong: #2c2f36;
+  --pen-stu: #244b82;   /* 学生蓝黑笔迹 */
+  --pen-red: #c43628;   /* 批改红笔 */
+  --pen-ok: #1d7a64;    /* 正确/核对绿 */
+  --serif: "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif;
+  --sans: "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; background: var(--desk); color: var(--ink); font-family: var(--sans); line-height: 1.7; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+button:disabled { cursor: default; opacity: .45; }
+#app { min-height: 100vh; padding-bottom: 48px; }
 
-/* ---------- 六段导轨(常驻) ---------- */
-.rail{position:absolute;left:0;top:0;bottom:0;width:380px;background:var(--navy);color:#e9e4d6;padding:80px 50px;z-index:10;display:flex;flex-direction:column}
-.rail .logo{font:900 44px var(--serif);letter-spacing:.14em;line-height:1.3;color:#fff}
-.rail .logo small{display:block;font:600 16px var(--sans);letter-spacing:.3em;color:#8d97b3;margin-top:10px}
-.rail ol{list-style:none;margin-top:70px;position:relative}
-.rail ol::before{content:"";position:absolute;left:21px;top:20px;bottom:20px;width:3px;background:#2d3b61}
-.rail .prog{position:absolute;left:21px;top:20px;width:3px;height:0;background:var(--sun);transition:height 1.2s cubic-bezier(.7,0,.2,1)}
-.rail li{position:relative;height:86px;display:flex;align-items:flex-start;gap:26px;font-size:30px;color:#8d97b3;transition:color .5s}
-.rail li i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--navy);border:3px solid #2d3b61;display:grid;place-items:center;font:700 18px var(--sans);font-style:normal;z-index:1;transition:all .6s}
-.rail li span{padding-top:5px}
-.rail li.past{color:#e9e4d6}
-.rail li.past i{background:var(--sun);border-color:var(--sun);color:var(--navy)}
-.rail li.on{color:#fff;font-weight:700}
-.rail li.on i{background:#fff;border-color:var(--sun);color:var(--navy);transform:scale(1.2);box-shadow:0 0 0 8px #ffc43d44}
-.mini18{margin-top:auto;display:grid;grid-template-columns:repeat(9,22px);gap:8px}
-.mini18 i{width:22px;height:22px;border-radius:6px;border:2px dashed #8d97b355;display:grid;place-items:center;font:700 12px var(--serif);font-style:normal;color:transparent}
-.mini18 i.lit{background:var(--sun);border-color:var(--sun);color:var(--navy)}
-.tent{margin-top:34px;font:600 16px var(--sans);color:#8d97b3;letter-spacing:.12em;line-height:1.8;word-break:keep-all;white-space:pre-line}
+/* ---------- 试卷质感排版与基础控件 ---------- */
+.paper {
+  background: var(--paper);
+  border: 1px solid #cfc9bc;
+  box-shadow: 0 2px 14px rgba(30, 26, 18, .08);
+  position: relative;
+}
+.paper-head {
+  padding: 22px 28px 16px;
+  border-bottom: 2px solid var(--rule-strong);
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+}
+.paper-title { font: 700 22px var(--serif); letter-spacing: .08em; }
+.paper-sub { font-size: 12px; color: var(--mut); margin-top: 4px; }
 
-/* ---------- 主区:每拍一景 ---------- */
-.main{position:absolute;left:380px;top:0;right:0;bottom:0}
-.notebar{position:absolute;left:110px;right:110px;top:44px;min-height:30px;font:600 22px var(--sans);color:var(--mut);letter-spacing:.04em;z-index:5}
-/* ---------- 解说词草稿条(#49):默认不进画面,?notes=1 或按 N 唤出,随拍换当前拍文案 ---------- */
-.narr{position:absolute;left:110px;right:110px;bottom:40px;z-index:6;background:var(--card);
- border:2px dashed var(--mut);border-radius:16px;padding:16px 26px 18px;box-shadow:0 8px 0 var(--navy)}
-.narr[hidden]{display:none}
-.narr-h{display:flex;align-items:center;gap:16px}
-.narr-k{font:700 18px var(--sans);letter-spacing:.18em;color:var(--mut)}
-.narr .draft{margin-top:0}
-.narr-t{margin-top:10px;font:600 24px var(--sans);line-height:1.65}
-.sc{position:absolute;inset:0;padding:120px 110px 90px;opacity:0;visibility:hidden;transform:translateY(40px);
- transition:opacity .5s,transform .8s cubic-bezier(.2,.8,.2,1),visibility 0s .6s}
-.sc.in{opacity:1;visibility:visible;transform:none;
- transition:opacity .7s .35s,transform .9s cubic-bezier(.2,.8,.2,1) .35s}
-.r{opacity:0;transform:translateY(26px);transition:opacity .6s var(--d,0s),transform .8s cubic-bezier(.2,1.1,.3,1) var(--d,0s)}
-.sc.in .r{opacity:1;transform:none}
-.num-big{position:absolute;right:90px;top:20px;font:900 380px var(--serif);color:#14213d0d;letter-spacing:-.04em;pointer-events:none}
-.kick{font:700 22px var(--sans);letter-spacing:.3em;color:var(--coral);margin-bottom:14px}
+.q-stem { font: 400 16px/1.8 var(--serif); color: var(--ink); }
+.q-no { font-weight: 700; margin-right: 6px; }
+.stu-ans {
+  margin-top: 8px; padding-left: 14px; border-left: 2px solid #244b8233;
+  font: 500 15px/1.6 var(--serif); color: var(--pen-stu);
+}
+.stu-ans small { font-family: var(--sans); font-size: 12px; color: var(--mut); margin-right: 6px; }
 
-/* ---------- 片头卡(拍 0) ---------- */
-.sc.title{display:grid;place-items:center}
-.tc{text-align:center}
-.tc-name{font:900 96px var(--serif);letter-spacing:.08em;line-height:1.2}
-.tc-who{font-size:44px;font-weight:700;letter-spacing:.2em;margin-top:36px}
-.tc-decl{display:inline-block;margin-top:64px;font:700 20px var(--sans);letter-spacing:.18em;color:var(--mut);border:1.5px dashed var(--mut);border-radius:999px;padding:10px 28px}
-.tc-attr{margin-top:46px;font-size:22px;color:var(--mut);letter-spacing:.06em}
+.mark-ok {
+  color: var(--pen-red); font: 700 22px/1 var(--serif);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.mark-ok small { font: 600 12px var(--sans); color: var(--mut); }
+.mark-bad {
+  color: var(--pen-red); font: 700 22px/1 var(--serif);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.mark-bad small { font: 600 12px var(--sans); color: var(--pen-red); }
 
-/* ---------- 使命开场拍(拍 1) ---------- */
-.ms-line{font:900 66px var(--serif);letter-spacing:.04em;line-height:1.4;max-width:1300px;margin-top:56px}
-.ms-line .hi{-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .06em;
- background-image:linear-gradient(var(--sun),var(--sun));background-repeat:no-repeat;background-position:0 100%;background-size:0% .58em}
-.sc.in .ms-line .hi{animation:hi .9s cubic-bezier(.7,0,.2,1) .7s forwards}
-@keyframes hi{to{background-size:100% .58em}}
-.draft{display:inline-block;margin-top:34px;font:700 20px var(--sans);letter-spacing:.18em;color:var(--mut);border:1.5px dashed var(--mut);border-radius:999px;padding:8px 26px}
-.p18{display:grid;grid-template-columns:repeat(9,1fr);gap:16px;margin-top:64px}
-.p18 i{height:104px;border-radius:14px;border:2.5px dashed #6b738566;display:grid;place-items:center;font:700 26px var(--serif);font-style:normal;color:var(--mut);letter-spacing:.1em;
- opacity:0;transform:translateY(22px) scale(.92);transition:opacity .5s var(--d,0s),transform .7s cubic-bezier(.2,1.2,.3,1) var(--d,0s)}
-.sc.in .p18 i{opacity:1;transform:none}
-.p18 i.lit{background:var(--navy);border-style:solid;border-color:var(--navy);color:#f4f1ea;font-size:26px;letter-spacing:.05em;white-space:nowrap}
-.p18-note{margin-top:32px;font:600 22px var(--sans);color:var(--mut);letter-spacing:.1em}
+/* 红笔批注块 */
+.red-note {
+  margin-top: 14px; padding: 14px 16px;
+  border-left: 3px solid var(--pen-red);
+  background: #fdf5f4;
+  font-size: 14px;
+}
+.red-row { margin-top: 8px; }
+.red-row:first-child { margin-top: 0; }
+.red-k { font-weight: 700; color: var(--pen-red); margin-right: 8px; }
+.strike-step {
+  color: var(--pen-red); text-decoration: underline wavy var(--pen-red);
+  text-underline-offset: 4px; font-weight: 700;
+}
+.eq-line { font-family: var(--serif); font-size: 15px; }
+.ai-tag {
+  display: inline-block; font-size: 12px; color: var(--mut);
+  border: 1px dashed #b9b2a4; border-radius: 4px; padding: 0 6px; margin-left: 6px;
+}
 
-/* ---------- 硬件示意拍(拍 2–3) ---------- */
-.hw{display:flex;align-items:flex-start;gap:60px;margin-top:64px}
-.hw-fig{flex:none;width:720px}
-.k10{display:block;width:720px;height:auto}
-.k10 text{font-family:var(--sans)}
-.k10 .bd{fill:var(--card);stroke:var(--navy);stroke-width:5;stroke-dasharray:18 10}
-.k10 .part{fill:none;stroke:var(--mut);stroke-width:4}
-.k10 .scr{fill:#ece6d8;stroke:var(--navy);stroke-width:4;stroke-dasharray:12 8}
-.k10 .dot{fill:var(--mut)}
-.k10 .bl{font-size:30px;font-weight:700;fill:var(--mut)}
-.k10 .co{opacity:0;transition:opacity .45s}
-.k10 .co-line{stroke:var(--navy);stroke-width:3}
-.k10 .co-dot{fill:var(--sun);stroke:var(--navy);stroke-width:2}
-.k10 .co-txt{font-size:26px;font-weight:700;fill:var(--navy)}
-.k10 .co-txt .u{font-size:23px;font-weight:600;fill:var(--mut)}
-.k10 .hl .part{transition:stroke .4s,fill .4s}
-.k10 .hl .dot,.k10 .hl .bl{transition:fill .4s}
-.sc.in.cont .k10 .co{opacity:1;transition:opacity .6s var(--d,0s)}
-.sc.in.cont .k10 .hl .part{stroke:var(--sun);fill:#ffc43d1f;transition:stroke .5s var(--d,0s),fill .5s var(--d,0s)}
-.sc.in.cont .k10 .hl .dot{fill:var(--navy);transition:fill .5s var(--d,0s)}
-.sc.in.cont .k10 .hl .bl{fill:var(--navy);transition:fill .5s var(--d,0s)}
-.k10-cap{width:400px;text-align:center;margin-top:4px;font:600 20px var(--sans);color:var(--mut);letter-spacing:.16em}
-.hw-side{flex:1;min-width:0;padding-top:30px}
-.own-h{font-size:30px;font-weight:700;line-height:1.5}
-.own-l{list-style:none;margin-top:22px}
-.own-l li{display:flex;gap:16px;font-size:26px;line-height:1.75;margin-top:16px}
-.own-l .no{flex:none;font-weight:700;color:var(--coral)}
+.btn {
+  padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 600;
+  border: 1px solid var(--ink); background: var(--ink); color: #fff;
+  transition: opacity .15s;
+}
+.btn:hover:not(:disabled) { opacity: .88; }
+.btn.red { background: var(--pen-red); border-color: var(--pen-red); }
+.btn.light { background: var(--paper); color: var(--ink); border-color: #b7b1a5; }
+.btn.light:hover:not(:disabled) { border-color: var(--ink); }
+.link-btn { font-size: 13px; color: var(--mut); text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:hover { color: var(--ink); }
 
-/* ---------- 见题·呈现拍(拍 4) ---------- */
-.prob{position:relative;margin-top:30px;background:var(--card);border:2.5px solid var(--navy);border-radius:18px;padding:26px 34px 20px;box-shadow:0 8px 0 var(--navy)}
-.prob .corner{position:absolute;right:-2.5px;top:-2.5px;background:var(--sun);border:2.5px solid var(--navy);border-radius:0 15px 0 14px;font:700 18px var(--sans);letter-spacing:.12em;padding:6px 18px}
-.ptext{font-size:25px;line-height:1.7}
-.chips{display:flex;gap:18px;flex-wrap:wrap;margin-top:24px}
-.chip{position:relative;background:var(--card);border:2.5px solid var(--navy);border-radius:14px;padding:12px 20px;font-size:24px;font-weight:600;box-shadow:0 6px 0 var(--navy)}
-.chip b{position:absolute;left:-12px;top:-15px;width:32px;height:32px;border-radius:50%;background:var(--sun);border:2.5px solid var(--navy);font:900 17px var(--sans);display:grid;place-items:center}
-.pcap{margin-top:14px;font:600 17px var(--sans);color:var(--mut);letter-spacing:.08em}
-.wrong{display:flex;align-items:center;gap:26px;margin-top:36px}
-.wrong .lab{flex:none;font:700 20px var(--sans);color:var(--coral);letter-spacing:.1em;border:1.5px dashed var(--coral);border-radius:999px;padding:8px 20px}
-.eq{display:flex;align-items:center}
-.eq .n{min-width:96px;height:68px;padding:0 22px;border-radius:34px;display:grid;place-items:center;font:900 36px var(--serif);background:var(--card);border:2.5px solid var(--navy);
- opacity:0;transform:scale(.5);transition:opacity .5s var(--d,0s),transform .6s cubic-bezier(.3,1.6,.5,1) var(--d,0s)}
-.sc.in .eq .n{opacity:1;transform:none}
-.eq .n.end{background:var(--coral);border-color:var(--coral);color:#fff}
-.eq .ar{width:170px;height:68px;position:relative}
-.eq .ar::before{content:"";position:absolute;left:0;top:33px;height:3px;width:calc(100% - 14px);background:var(--navy);transform-origin:left;transform:scaleX(0);transition:transform .7s cubic-bezier(.6,0,.2,1) var(--d,0s)}
-.eq .ar::after{content:"";position:absolute;right:0;top:26px;border-left:14px solid var(--navy);border-top:8px solid transparent;border-bottom:8px solid transparent;opacity:0;transition:opacity .2s calc(var(--d,0s) + .6s)}
-.sc.in .eq .ar::before{transform:scaleX(1)}
-.sc.in .eq .ar::after{opacity:1}
-.eq .ar em{position:absolute;left:0;right:0;top:0;text-align:center;font:700 26px var(--sans);font-style:normal;opacity:0;transition:opacity .3s calc(var(--d,0s) + .4s)}
-.sc.in .eq .ar em{opacity:1}
-.lead{position:absolute;left:110px;bottom:56px;font:600 28px var(--sans);color:var(--mut);letter-spacing:.04em}
+/* ---------- 第 1 步：录入试卷 ---------- */
+.intake-body { padding: 24px 28px 26px; }
+.intake-actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.file-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 600;
+  border: 1px solid #b7b1a5; background: var(--paper); color: var(--ink);
+  cursor: pointer; transition: border-color .15s;
+}
+.file-label:hover { border-color: var(--ink); }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
-/* ---------- 见题·判断拍(拍 5) ---------- */
-.jt-h{font:900 52px var(--serif);letter-spacing:.04em;margin-top:14px}
-.opts{display:flex;gap:20px;margin-top:40px}
-.opt{flex:1;display:flex;align-items:center;gap:18px;background:var(--card);border:2.5px solid var(--navy);border-radius:16px;padding:22px 26px;box-shadow:0 8px 0 var(--navy);font:700 34px var(--sans);color:var(--navy);text-align:left;cursor:pointer;
- transition:transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s,background .3s,opacity .3s}
-.opt .k{flex:none;width:44px;height:44px;border-radius:50%;background:var(--sun);display:grid;place-items:center;font:900 20px var(--sans);font-style:normal;color:var(--navy)}
-.opt:not(:disabled):hover{transform:translateY(-8px);box-shadow:0 16px 0 var(--navy)}
-.opt:not(:disabled):active{transform:translateY(4px);box-shadow:0 3px 0 var(--navy)}
-.opt.ok{background:var(--teal);color:#fff;border-color:var(--teal);box-shadow:0 8px 0 #0a5c5d;animation:hopC .6s}
-.opt.bad{background:#fde3dc;border-color:var(--coral);box-shadow:0 8px 0 var(--coral);animation:shakeC .45s}
-.opt:disabled{cursor:default}
-.opt:disabled:not(.ok):not(.bad){opacity:.5}
-@keyframes hopC{30%{transform:translateY(-26px) scale(1.04)}60%{transform:translateY(0) scale(.98)}}
-@keyframes shakeC{20%{transform:translateX(-14px)}50%{transform:translateX(12px)}80%{transform:translateX(-5px)}}
-.fb{margin-top:24px;min-height:50px;font-size:25px;line-height:1.6;padding-left:20px;border-left:8px solid transparent}
-.fb.ok{border-color:var(--teal)}
-.fb.bad{border-color:var(--coral)}
-.fb b{margin-right:10px;color:var(--teal)}
-.fb.bad b{color:var(--coral)}
-.preset{display:inline-block;margin-right:12px;font:700 16px var(--sans);letter-spacing:.14em;color:var(--mut);border:1.5px dashed var(--mut);border-radius:999px;padding:3px 14px;vertical-align:5px}
-.rv{margin-top:20px;background:var(--card);border:2.5px solid var(--navy);border-radius:18px;padding:24px 32px;box-shadow:0 8px 0 var(--navy);
- opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .5s,transform .7s cubic-bezier(.2,1.1,.3,1),visibility 0s .6s}
-.sc.done .rv{opacity:1;visibility:visible;transform:none;transition:opacity .55s .1s,transform .75s cubic-bezier(.2,1.1,.3,1) .1s}
-.rv-h{font:900 34px var(--serif)}
-.rv-h b{color:var(--teal)}
-.rv-basis{margin-top:8px;font-size:23px;color:var(--mut)}
-.rv-per{list-style:none;margin-top:14px;display:flex;flex-direction:column;gap:8px}
-.rv-per li{font-size:23px;line-height:1.55}
-.rv-per b{margin-right:12px}
-.p18 i{position:relative}
-.p18 i.focus{box-shadow:0 0 0 5px var(--sun)}
-.p18 i.also{box-shadow:0 0 0 4px var(--teal)}
-.p18 i.linked{border-style:solid;border-color:var(--mut);color:var(--mut)}
-.p18 i .tagx{position:absolute;top:-16px;right:-16px;font:700 15px var(--sans);letter-spacing:.05em;background:var(--sun);border:2px solid var(--navy);border-radius:99px;padding:2px 10px;color:var(--navy);white-space:nowrap}
-.p18 i.also .tagx{background:var(--teal);border-color:var(--teal);color:#fff}
-.p18 i.linked .tagx{background:var(--mut);border-color:var(--mut);color:#fff}
+.capture-frame {
+  margin-top: 18px;
+  background: #f2efe7;
+  border: 1.5px dashed #b9b2a4;
+  padding: 26px 22px;
+  position: relative;
+  min-height: 230px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.capture-frame::before, .capture-frame::after {
+  content: ""; position: absolute; width: 16px; height: 16px;
+  border-color: #6b7078; border-style: solid; pointer-events: none;
+}
+.capture-frame::before { top: 10px; left: 10px; border-width: 2px 0 0 2px; }
+.capture-frame::after { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; }
 
-/* ---------- 拆题·判断拍(拍 6) ---------- */
-.neq{display:flex;align-items:center;gap:34px;margin-top:18px;background:var(--card);border:2.5px solid var(--navy);border-radius:16px;padding:20px 30px;box-shadow:0 8px 0 var(--navy)}
-.neq-h{flex:none;font:900 34px var(--serif);letter-spacing:.04em}
-.neq-c{font-size:25px;color:var(--mut);white-space:nowrap}
-.neq-c b{color:var(--navy);margin-right:10px}
-.eq.sm .n{min-width:66px;height:50px;padding:0 14px;font-size:26px;border-radius:25px}
-.eq.sm .ar{width:46px;height:50px}
-.eq.sm .ar::before{top:24px}
-.eq.sm .ar::after{top:18px;border-left-width:11px;border-top-width:6px;border-bottom-width:6px}
-.eq.sm .ar em{font-size:20px}
-.cmp{display:flex;gap:44px;margin-top:22px}
-.cmp .cmp-s{flex:1;min-width:0}
-.cmp .cmp-h{font:700 20px var(--sans);letter-spacing:.1em;margin-bottom:12px}
-.cmp .cmp-s.bad .cmp-h{color:var(--coral)}
-.cmp .cmp-s.ok .cmp-h{color:var(--teal)}
-.cmp .n.miss{position:relative;border-color:var(--coral);box-shadow:0 0 0 5px #ef5b3f2e}
-.cmp .n.miss::after{content:"错在这一步";position:absolute;top:-36px;left:50%;transform:translateX(-50%);font:700 15px var(--sans);letter-spacing:.05em;background:var(--coral);color:#fff;border-radius:99px;padding:3px 12px;white-space:nowrap}
-.cmp .cmp-s.ok .n.end{background:var(--teal);border-color:var(--teal)}
-.cmp-cap{margin-top:16px;font:600 19px var(--sans);color:var(--mut);line-height:1.5}
+.capture-empty-title { font: 700 16px var(--serif); color: var(--ink); margin-top: 10px; }
+.capture-empty-sub { font-size: 13px; color: var(--mut); margin-top: 4px; max-width: 440px; }
 
-/* ---------- 拆题·演示回复拍(拍 7) ---------- */
-.reply{margin-top:48px;background:var(--card);border:2.5px solid var(--navy);border-radius:18px;padding:26px 34px 30px;box-shadow:0 8px 0 var(--navy)}
-.reply-h{display:flex;align-items:center;gap:22px}
-.reply-t{font:900 30px var(--serif);letter-spacing:.06em}
-.ph-badge{font:700 18px var(--sans);letter-spacing:.14em;color:var(--mut);border:1.5px dashed var(--mut);border-radius:999px;padding:6px 20px}
-.rslots{list-style:none;margin-top:14px}
-.rslot{display:flex;gap:24px;font-size:26px;line-height:1.7;padding:13px 0;border-top:1.5px solid var(--line)}
-.rslot-k{flex:none;width:110px;font-weight:700;color:var(--mut);letter-spacing:.1em}
-.rslot-v{flex:1;font-weight:600}
-.rslot-v.palm{font:900 30px var(--serif);letter-spacing:.04em}
-.rslot-v.eq-text{font:700 27px var(--serif)}
-.ph-note{margin-top:24px;font:600 20px var(--sans);color:var(--mut);letter-spacing:.08em}
+.mini-sheet {
+  width: min(440px, 100%);
+  background: var(--paper);
+  border: 1px solid #c9c3b6;
+  box-shadow: 0 6px 20px rgba(30, 26, 18, .12);
+  padding: 16px 18px;
+  text-align: left;
+  transform: rotate(-0.6deg);
+}
+.mini-sheet-hd {
+  display: flex; justify-content: space-between; align-items: baseline;
+  border-bottom: 1.5px solid var(--rule-strong); padding-bottom: 6px; margin-bottom: 10px;
+}
+.mini-sheet-title { font: 700 14px var(--serif); letter-spacing: .06em; }
+.mini-sheet-meta { font-size: 11px; color: var(--mut); }
+.mini-q { font: 400 12.5px/1.6 var(--serif); color: var(--ink); padding: 5px 0; border-bottom: 1px dashed var(--rule); }
+.mini-q:last-child { border-bottom: 0; }
+.mini-ans { color: var(--pen-stu); font-size: 12px; margin-left: 6px; }
 
-/* ---------- 拆题·正式版流程示意拍(拍 8) ---------- */
-.fl{display:flex;align-items:stretch;margin-top:56px}
-.fl-n{flex:1;display:flex;flex-direction:column;align-items:center;gap:14px;background:var(--card);border:2.5px solid var(--navy);border-radius:16px;padding:28px 18px;box-shadow:0 8px 0 var(--navy);text-align:center}
-.fl-n:first-child{flex:1.3}
-.fl-n.api{flex:1.45}
-.fl-t{font:900 31px var(--serif);white-space:nowrap}
-.fl-a{font:700 15px var(--sans);letter-spacing:.1em;color:var(--mut);border:1.5px dashed var(--mut);border-radius:999px;padding:5px 14px;white-space:nowrap}
-.fl-ar{flex:none;width:64px;align-self:center;height:60px;position:relative}
-.fl-ar::before{content:"";position:absolute;left:4px;top:28px;height:3px;width:calc(100% - 20px);background:var(--navy)}
-.fl-ar::after{content:"";position:absolute;right:4px;top:21px;border-left:13px solid var(--navy);border-top:8px solid transparent;border-bottom:8px solid transparent}
-.fl-io{margin-top:6px;width:100%;border-top:1.5px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:10px}
-.fl-io-r{display:flex;gap:12px;align-items:baseline;font-size:20px;line-height:1.55;text-align:left}
-.io-k{flex:none;font:700 17px var(--sans);color:var(--mut);letter-spacing:.08em}
-.fl-cap{margin-top:44px;text-align:center;font:600 24px var(--sans);color:var(--mut);letter-spacing:.05em}
+.upload-preview {
+  max-width: 100%; max-height: 260px; object-fit: contain;
+  border: 1px solid #c9c3b6; background: var(--paper);
+  box-shadow: 0 4px 16px rgba(30, 26, 18, .1);
+}
+.intake-status {
+  margin-top: 14px; font-size: 13px; color: var(--mut);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.intake-status strong { color: var(--ink); }
 
-/* ---------- 练习·独立解题拍(拍 10) ---------- */
-.numin{display:flex;align-items:center;gap:20px;margin-top:44px}
-.numin-in{width:200px;height:78px;padding:0 16px;font:900 42px var(--serif);text-align:center;color:var(--navy);background:var(--card);border:2.5px solid var(--navy);border-radius:16px;box-shadow:0 8px 0 var(--navy);outline:none;-moz-appearance:textfield;appearance:textfield}
-.numin-in::-webkit-outer-spin-button,.numin-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.numin-in:focus{border-color:var(--teal);box-shadow:0 8px 0 var(--teal)}
-.numin-in.bad{border-color:var(--coral);box-shadow:0 8px 0 var(--coral);animation:shakeC .45s}
-.numin-in.ok{border-color:var(--teal);box-shadow:0 8px 0 var(--teal)}
-.numin-in:disabled{opacity:.85}
-.numin-unit{font:900 46px var(--serif);color:var(--mut)}
-.numin-go{height:78px;padding:0 46px;font:700 30px var(--sans);letter-spacing:.1em;color:#fffdf8;background:var(--navy);border:2.5px solid var(--navy);border-radius:16px;box-shadow:0 8px 0 #0b1327;cursor:pointer;transition:transform .2s,box-shadow .2s,opacity .3s}
-.numin-go:not(:disabled):hover{transform:translateY(-6px);box-shadow:0 14px 0 #0b1327}
-.numin-go:not(:disabled):active{transform:translateY(3px);box-shadow:0 4px 0 #0b1327}
-.numin-go:disabled{cursor:default;opacity:.55}
-.solo-eq{margin-top:16px;font:700 34px var(--serif);letter-spacing:.02em}
-/* 揭晓里的连线算式:作答落定(.done)时才逐步画出,不随拍入场先画完 */
-.sc.in .rv .eq .n{opacity:0;transform:scale(.5)}
-.sc.in .rv .eq .ar::before{transform:scaleX(0)}
-.sc.in .rv .eq .ar::after{opacity:0}
-.sc.in .rv .eq .ar em{opacity:0}
-.sc.in.done .rv .eq .n{opacity:1;transform:none}
-.sc.in.done .rv .eq .ar::before{transform:scaleX(1)}
-.sc.in.done .rv .eq .ar::after{opacity:1}
-.sc.in.done .rv .eq .ar em{opacity:1}
+/* 巩固练习控件 */
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.choice {
+  padding: 6px 14px; border-radius: 6px; border: 1px solid #b9b3a6;
+  background: var(--paper); font-size: 14px; font-family: var(--serif);
+}
+.choice:hover:not(:disabled) { border-color: var(--ink); }
+.choice.ok { border-color: var(--pen-ok); background: #eef7f4; color: var(--pen-ok); font-weight: 700; }
+.choice.bad { border-color: var(--pen-red); background: #fdf3f2; color: var(--pen-red); }
+.p-fb { margin-top: 8px; font-size: 13px; color: var(--mut); }
+.p-fb.ok { color: var(--pen-ok); }
+.p-fb.bad { color: var(--pen-red); }
 
-/* ---------- 招式速查卡拍(拍 11) ---------- */
-.qc-box{perspective:1800px;margin-top:34px;display:grid;place-items:center}
-.qc-flip{width:1240px;height:620px;position:relative;transform-style:preserve-3d;transform:rotateY(180deg);
- transition:transform 1.4s cubic-bezier(.3,1.2,.4,1) .5s}
-.sc.in .qc-flip{transform:rotateY(0)}
-.qc-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:26px;border:3px solid var(--navy)}
-.qc-back{background:var(--navy);transform:rotateY(180deg);display:grid;place-items:center;color:var(--sun);font:900 150px var(--serif);letter-spacing:.1em}
-.qc-front{background:var(--card);box-shadow:0 14px 0 var(--navy);padding:48px 60px}
-.qc-front .draft{position:absolute;right:52px;top:54px;margin-top:0}
-.qc-name{font:900 92px var(--serif);letter-spacing:.14em;line-height:1.15}
-.qc-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px;margin-top:40px}
-.qc-cols dl.qc-wide{grid-column:1/3}
-.qc-cols dt{font:700 19px var(--sans);letter-spacing:.3em;color:var(--coral);margin-bottom:8px}
-.qc-cols dd{font-size:30px;line-height:1.55;font-weight:600}
-.qc-tags{position:absolute;left:60px;bottom:40px;display:flex;gap:14px}
-.qc-tag{font:700 20px var(--sans);letter-spacing:.12em;color:var(--teal);background:#0f8b8d18;border:1.5px solid var(--teal);border-radius:999px;padding:5px 18px}
-.qc-line{margin-top:30px;text-align:center;font:600 23px var(--sans);color:var(--mut);letter-spacing:.05em}
+.num-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.num-in {
+  width: 88px; height: 36px; text-align: center; font: 700 17px var(--serif);
+  border: 0; border-bottom: 1.5px solid var(--ink); background: transparent; outline: none;
+  color: var(--pen-stu);
+}
+.num-in:focus { border-bottom-color: var(--pen-red); }
 
-/* ---------- 问辩附页拍(拍 12–13) ---------- */
-.qa-docs{display:flex;gap:44px;margin-top:44px}
-.qa-doc{flex:1;min-width:0;background:var(--card);border:2.5px solid var(--navy);border-radius:18px;padding:28px 34px 32px;box-shadow:0 8px 0 var(--navy)}
-.qa-doc-h{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.qa-doc-t{font:900 30px var(--serif);letter-spacing:.04em}
-.qa-doc .fl-io{margin-top:18px}
-.qa-p{margin-top:18px;font-size:23px;line-height:1.75}
-.qa-slot{margin-top:18px;border:2px dashed var(--mut);border-radius:12px;padding:34px 24px;text-align:center;font:600 21px var(--sans);letter-spacing:.06em;color:var(--mut)}
+/* 硬件与真实进度说明弹窗 */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(20, 22, 26, .42); z-index: 60;
+  display: grid; place-items: center; padding: 20px;
+}
+.modal {
+  width: min(640px, 96vw); max-height: 84vh; overflow: auto;
+  background: var(--paper); border: 1px solid var(--rule-strong); padding: 24px 26px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .2);
+}
+.modal h3 { font: 700 18px var(--serif); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+.info-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.info-tbl th, .info-tbl td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.info-tbl th { color: var(--mut); font-weight: 600; width: 24%; }
+.k10-mini { width: 260px; max-width: 100%; height: auto; display: block; margin-top: 8px; }
 
-/* ---------- 骨架占位拍(后续票补全) ---------- */
-.ph-h{font:900 72px var(--serif);letter-spacing:.06em;margin-top:110px}
-.ph-p{font-size:28px;color:var(--mut);margin-top:26px}
+/* 试卷题目行 */
+.va-q { padding: 20px 28px; border-bottom: 1px dashed var(--rule); }
+.va-q:last-child { border-bottom: 0; }
+.va-q-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.va-q-right { flex: none; padding-top: 2px; }
 
-/* ---------- 视口翻拍钮与可点导轨(issue #53,规格 §2) ---------- */
-/* 钮在 #scaler 外按屏幕像素渲染,缩小半透明 .numin-go 风格;record=1 时整组不渲染(JS 移除)。 */
-.bnav{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
- display:flex;gap:12px;z-index:20}
-.bnav-b{height:52px;padding:0 20px;font:700 19px/1 "Source Han Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
- letter-spacing:.08em;color:#fffdf8;background:#14213d;border:2.5px solid #14213d;border-radius:16px;
- box-shadow:0 8px 0 #0b1327;cursor:pointer;opacity:.85;touch-action:manipulation;
- transition:transform .2s,box-shadow .2s,opacity .3s}
-.bnav-b:not(:disabled):hover{transform:translateY(-4px);box-shadow:0 12px 0 #0b1327}
-.bnav-b:not(:disabled):active{transform:translateY(3px);box-shadow:0 4px 0 #0b1327}
-.bnav-b:disabled{cursor:default;opacity:.55}
-/* 导轨整列可点;record=1 下指针本就不进画面,cursor:none 规则覆盖此条。 */
-.rail{cursor:pointer}
+/* ---------- 四步审卷主布局 ---------- */
+.vc-wrap { max-width: 760px; margin: 24px auto 0; padding: 0 18px; }
+.vc-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 12px; border-bottom: 1px solid #c9c3b6; margin-bottom: 20px;
+}
+.vc-steps { display: flex; gap: 18px; flex-wrap: wrap; }
+.vc-step {
+  font-size: 14px; color: var(--mut); padding-bottom: 6px; border-bottom: 2px solid transparent;
+}
+.vc-step.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--pen-red); }
+.vc-cutout {
+  background: var(--paper); border: 1.5px dashed #9d9689; padding: 20px 24px;
+  position: relative;
+}
+.vc-cutout-tag {
+  position: absolute; top: -10px; left: 16px; background: var(--desk);
+  padding: 0 8px; font-size: 12px; color: var(--mut);
+}
+.vc-nav {
+  display: flex; justify-content: space-between; align-items: center; margin-top: 18px;
+}
+
+@media (max-width: 820px) {
+  .paper-head, .va-q, .intake-body { padding-left: 16px; padding-right: 16px; }
+}
 </style>
 </head>
 <body>
-<div id="vp"><div id="scaler"><div id="stage" class="stage">
-  <aside class="rail">
-    <div class="logo">降题<br>十八掌<small>见题拆题</small></div>
-    <ol><li class="prog" aria-hidden="true"></li>
-      <li data-seg="0"><i>1</i><span>使命开场</span></li>
-      <li data-seg="1"><i>2</i><span>硬件示意</span></li>
-      <li data-seg="2"><i>3</i><span>见题</span></li>
-      <li data-seg="3"><i>4</i><span>拆题</span></li>
-      <li data-seg="4"><i>5</i><span>练习</span></li>
-      <li data-seg="5"><i>6</i><span>招式速查卡</span></li>
-    </ol>
-    <div class="mini18" aria-hidden="true"></div>
-    <div class="tent" id="tent"></div>
-  </aside>
-  <div class="main">
-    <header class="notebar" id="notebar"></header>
-    <aside class="narr" id="narr" hidden>
-      <div class="narr-h"><span class="narr-k">解说词</span><span class="draft">草稿 · 待确认</span></div>
-      <p class="narr-t" id="narr-t"></p>
-    </aside>
-    <section class="sc title" data-beat="0">
-      <div class="tc">
-        <h1 class="tc-name r" style="--d:.3s">见题拆题之降题十八掌</h1>
-        <div class="tc-who r" style="--d:.8s">李赫愃·海淀实验</div>
-        <div class="r" style="--d:1.3s"><span class="tc-decl">演示数据 · 预置回复 · 硬件示意</span></div>
-        <div class="tc-attr r" style="--d:1.8s">演示 Demo 由家长协助制作，参赛程序由李赫愃本人编写</div>
-      </div>
-    </section>
-    <section class="sc" data-beat="1">
-      <div class="num-big">01</div>
-      <div class="kick r" style="--d:.15s">使命开场</div>
-      <h2 class="ms-line r" style="--d:.45s"><span class="hi">一错，破一类——看懂错在哪，带走一类题的破解思路。</span></h2>
-      <div class="r" style="--d:.8s"><span class="draft">草稿 · 待确认</span></div>
-      <div class="p18" id="p18-1" aria-label="十八掌位"></div>
-      <p class="p18-note r" style="--d:2.7s">十八个掌位 · 两掌已立 · 其余十六位待立</p>
-    </section>
-  </div>
-</div></div>
-<nav class="bnav" id="bnav" aria-label="拍导航">
-  <button class="bnav-b" id="bnav-prev" type="button">‹ 上一拍</button>
-  <button class="bnav-b" id="bnav-next" type="button">下一拍 ›</button>
-</nav>
-</div>
+<div id="app"></div>
+
 <script>
-const SEGMENTS = ["使命开场","硬件示意","见题","拆题","练习","招式速查卡"];
-const TENT_STD = "招式体系暂定 · 孩子未确认 · 演示数据";
-const TENT_QA  = "问辩备查 · 不在正式演示流程内";
-// 硬件示意拍的公共标注(#40):如实句措辞随真实现状,板到位开始制作再改「制作中」。
-const HW = {seg:1,tag:"硬件示意",note:"这是设计示意：行空板尚未实物制作"};
-// 拍序:seg = 点亮段(null = 导轨外);gate = 作答拍,先作答再推进(判定见 JUDGES 表);
-// tag = 该拍专属常驻小标(加在标准如实句前一行);note 说明条逐拍留槽位,文案未定;
-// notes = 解说词草稿槽位(#49):每拍一段给孩子口播的草稿,默认不进画面,
-// ?notes=1 或按 N 唤出;槽内均为占位草稿,标「草稿 · 待确认」,文案未定。
-const BEATS = [
-  {seg:null, notes:"开场两三秒：大家好，我是李赫愃——这是我做的「见题拆题之降题十八掌」。"}, // 0 片头卡(导轨外)
-  {seg:0, notes:"使命句先念出来：一错，破一类。再指掌位——十八个掌位，今天已立两掌，其余待立。"}, // 1 使命开场
-  {...HW, notes:"这块行空板是画出来的设计示意，还没有实物；板上两件事将来都由我自己用 Mind+ 做。"}, // 2 硬件示意:整板轮廓+归属清单
-  {...HW, notes:"三个部件分工：摄像头将来拍错题，A/B 键将来按出掌名和定义，板载屏将来显示题目和掌名。"}, // 3 硬件示意:同屏续拍,三条引出线依次高亮
-  {seg:2, notes:"先读这道演示题——条件分四片落位；再看这套错法 10+(15−3)×3=46 是怎么来的。"},
-  {seg:2, gate:true, notes:"先别急着拆——先答：这道题涉及哪一掌？落定见龙在田再继续。"},   // 4–5 见题(5 为作答拍)
-  {seg:3, gate:true, notes:"见题不等于拆题——见题看是哪一掌，拆题看错在哪。落定审题，再看 46 与 39 差在哪一步。"},
-  {seg:3, notes:"看演示回复：掌名见龙在田、错因审题、39 元的算法，外加一句把其他错因排除掉。"},
-  {seg:3, notes:"正式版长这样：行空板拍照出题目文本，交给大模型 API，拿回掌名和错因——还没实现。"}, // 6–8 拆题(6 为作答拍)
-  {seg:4, gate:true, notes:"换一道练手——阶梯水费。先自己算 15 吨交多少元，选错会看见错在哪一步。"},
-  {seg:4, gate:true, notes:"这回没有选项，只留题面——算出度数把数字交上来，40 落定。"},       // 9–10 练习(均为作答拍)
-  {seg:5, notes:"收尾带走一张卡：见龙在田——题面写明的条件，按写明的顺序展开。"},               // 11 招式速查卡
-  {seg:null, tent:TENT_QA, notes:"备查：评委若问正式版怎么做，用这张流程图讲——和拆题那张同一张。"}, // 12 问辩附页(导轨外)
-  {seg:null, tent:TENT_QA, notes:"备查：评委若问回复真假——演示现场不发请求，回复是真调一次冻结的输出。"}, // 13 问辩附页(导轨外)
-];
-const NB = BEATS.length;
-const segLast = SEGMENTS.map((_, s) => Math.max(...BEATS.map((b, i) => (b.seg === s ? i : -1))));
-
-const stage = document.getElementById("stage");
-const scaler = document.getElementById("scaler");
-const tent = document.getElementById("tent");
-const notebar = document.getElementById("notebar");
-const narr = document.getElementById("narr");
-const narrT = document.getElementById("narr-t");
-const prog = document.querySelector(".rail .prog");
-const railOl = document.querySelector(".rail ol");
-const segLis = [...document.querySelectorAll(".rail li[data-seg]")];
-const railEl = document.querySelector(".rail");
-const bnavPrev = document.getElementById("bnav-prev");
-const bnavNext = document.getElementById("bnav-next");
-const main = document.querySelector(".main");
-
-// 硬件示意拍(#40):拍 2–3 同屏,只有一个景——板载屏留空不画内容、掌名不进板图;
-// 拍 3 是续拍(cover):场景不退出不重进,.cont 只让三条引出线出现、三部件依次高亮。
-const CALLOUTS = [
-  {d:0.9, x:217, y:92,  name:"摄像头", use:"将来拍错题"},
-  {d:1.5, x:286, y:440, name:"A/B 键", use:"将来按出掌名和定义"},
-  {d:2.1, x:304, y:265, name:"板载屏", use:"将来显示题目·掌名"},
-];
-const HW_SCENE = `
-  <div class="num-big">02</div>
-  <div class="kick r" style="--d:.15s">硬件示意</div>
-  <div class="hw">
-    <figure class="hw-fig r" style="--d:.4s;margin:0">
-      <svg class="k10" viewBox="0 0 720 560" fill="none" role="img" aria-label="行空板 K10 正面简笔示意">
-        <rect class="bd" x="40" y="24" width="320" height="510" rx="36"/>
-        <g class="hl" style="--d:.9s"><circle class="part" cx="200" cy="92" r="17"/><circle class="dot" cx="200" cy="92" r="5.5"/></g>
-        <g class="hl" style="--d:1.5s"><circle class="part" cx="140" cy="440" r="26"/><circle class="part" cx="260" cy="440" r="26"/><text class="bl" x="140" y="449" text-anchor="middle">A</text><text class="bl" x="260" y="449" text-anchor="middle">B</text></g>
-        <g class="hl" style="--d:2.1s"><rect class="part scr" x="96" y="150" width="208" height="230" rx="12"/></g>
-        ${CALLOUTS.map((c) => `<g class="co" style="--d:${c.d}s"><circle class="co-dot" cx="${c.x}" cy="${c.y}" r="5"/><path class="co-line" d="M${c.x} ${c.y} H368"/><text class="co-txt" x="384" y="${c.y + 9}">${c.name}<tspan class="u" dx="14">${c.use}</tspan></text></g>`).join("")}
-      </svg>
-      <figcaption class="k10-cap">行空板 K10</figcaption>
-    </figure>
-    <div class="hw-side">
-      <h3 class="own-h r" style="--d:.5s">将由李赫愃用 Mind+ 积木制作</h3>
-      <ul class="own-l">
-        <li class="r" style="--d:.6s"><span class="no">①</span>按键拍照并在板载屏显示题目</li>
-        <li class="r" style="--d:.7s"><span class="no">②</span>A/B 键分别显示见龙在田、潜龙勿用及她写的定义</li>
-      </ul>
-    </div>
-  </div>`;
-// 连线算式:数字(n)与连线箭头(ar)交替,--d 自 base 起每步 +.35s 逐步画出;sm = 紧凑尺寸。
-// steps:字符串=箭头符号,对象=节点(t 文本,end 终点,miss 标错步)。拍 4、拍 6 共用。
-const eq = (steps, base, sm) =>
-  `<div class="eq${sm ? " sm" : ""}">\n` +
-  steps.map((s, i) => {
-    const d = `--d:${(base + i * 0.35).toFixed(2)}s`;
-    if (typeof s === "string") return `<span class="ar" style="${d}"><em>${s}</em></span>`;
-    return `<span class="n${s.end ? " end" : ""}${s.miss ? " miss" : ""}" style="${d}">${s.t}</span>`;
-  }).join("\n") +
-  `\n</div>`;
-// 演示错法 46 与正确 39(规格 §5.1):miss 标出错的 (15−3)×3,只有拍 6 揭晓对比标。
-const WRONG_EQ = (miss) => [{t:"10"}, "+", {t:"(15−3)×3", miss}, "=", {t:"46", end:1}];
-const RIGHT_EQ = [{t:"10"}, "+", {t:"(10−3)×2"}, "+", {t:"(15−10)×3"}, "=", {t:"39", end:1}];
-// 见题·呈现拍(#41):题面(规格 §5.1 原文)拆条件片逐个落位;演示错法块连线算式逐步画出;
-// 题面角标「演示数据」+ 小标行空板拍照采集;十八掌位完整展示段;底部引句收尾。
-const MEET_SCENE = `
-  <div class="num-big">03</div>
-  <div class="kick r" style="--d:.15s">见题 · 演示题</div>
-  <div class="prob">
-    <span class="corner">演示数据</span>
-    <p class="ptext r" style="--d:.3s">某市出租车收费标准：3 千米以内（含 3 千米）收起步价 10 元；超过 3 千米的部分，每千米加收 2 元；超过 10 千米的部分，每千米再多加收 1 元，也就是每千米共加收 3 元。小李乘车 15 千米，应付多少元？</p>
-    <div class="chips">
-      <div class="chip r" style="--d:.8s"><b>①</b>3 千米以内（含 3 千米）收起步价 10 元</div>
-      <div class="chip r" style="--d:1.05s"><b>②</b>超过 3 千米的部分，每千米加收 2 元</div>
-      <div class="chip r" style="--d:1.3s"><b>③</b>超过 10 千米的部分，每千米共加收 3 元</div>
-      <div class="chip r" style="--d:1.55s"><b>④</b>小李乘车 15 千米，应付多少元？</div>
-    </div>
-    <p class="pcap r" style="--d:1.8s">示意：此题将来由行空板拍照采集</p>
-  </div>
-  <div class="wrong">
-    <span class="lab r" style="--d:2s">演示错法 · 演示数据</span>
-    ${eq(WRONG_EQ(false), 2.1)}
-  </div>
-  <div class="p18" id="p18-4" aria-label="十八掌位"></div>
-  <p class="lead r" style="--d:5s">先看这道题涉及哪一掌</p>`;
-// 见题·判断拍(#41):先判断再揭晓。选项三枚等长、正解不占固定首位(各拍正解位不同);
-// 选错标错并可重选,选定见龙在田才落定解锁;揭晓 = 本次重点 + 判断依据 + 逐项解释。
-// verdict = 见题输出(focus/basis/also/none/per 逐项解释,见 applyVerdict 规则);
-// per 兼作每次选择的即时反馈文案。
-const JUDGE = {
-  opts: ["潜龙勿用", "见龙在田", "暂无对应的掌"],
-  ok: 1,
-  verdict: {
-    focus: "见龙在田",
-    basis: "题面写明的条件，按写明的顺序展开——收费标准逐段写明，该落这一掌。",
-    also: [],
-    none: false,
-    per: {
-      "潜龙勿用": "潜龙勿用管的是题面没写明、要自己找出的条件——本题的量都在字面上，不缺。",
-      "见龙在田": "题面把每段收费的条件和顺序都写明了，按写明的顺序展开就行。",
-      "暂无对应的掌": "这道题能落在已立的掌上；若某题真无掌适用，此选项会关联一个灰色「待立」掌位。",
+// 演示数据（预置试卷页 + AI 自动匹配方法占位）
+const DATA = {
+  project: "见题拆题之降题十八掌",
+  student: "李赫愃",
+  attr: "演示 Demo 由家长协助制作，参赛程序由李赫愃本人编写",
+  paperTitle: "数学练习卷（第 1 页）",
+  questions: [
+    {
+      id: "q1",
+      no: "1.",
+      stem: "笔记本每本 4 元，买 5 本应付多少元？",
+      ans: "4 × 5 = 20（元）",
+      correct: true,
     },
+    {
+      id: "q2",
+      no: "2.",
+      stem: "某市出租车收费标准：3 千米以内（含 3 千米）收起步价 10 元；超过 3 千米的部分，每千米加收 2 元；超过 10 千米的部分，每千米再多加收 1 元，也就是每千米共加收 3 元。小李乘车 15 千米，应付多少元？",
+      ans: "10 + (15 − 3) × 3 = 46（元）",
+      correct: false,
+      analysis: {
+        cause: "审题错",
+        causeDetail: "「共加收 3 元」只适用超 10 千米的部分，错套给了全部超 3 千米的 12 千米。",
+        rightEq: "10 + (10 − 3) × 2 + (15 − 10) × 3 = 39（元）",
+        exclude: "计算每步都对、词义没用错、分段思路也没错，所以不是计算/概念/方法错。",
+        aiMethod: "见龙在田",
+        aiMethodExplain: "题面已写明每段条件，按写明的顺序分段展开即可（降题十八掌已整理 2 种，其余 16 种待补充）。",
+      },
+    },
+    {
+      id: "q3",
+      no: "3.",
+      stem: "一个长方形长 8 厘米、宽 5 厘米，它的周长是多少厘米？",
+      ans: "(8 + 5) × 2 = 26（厘米）",
+      correct: true,
+    },
+  ],
+  water: {
+    stem: "同类型练手：自来水 3 吨以内基本费 6 元；超 3 吨部分每吨 3 元；超 10 吨部分每吨 5 元。用水 15 吨应交多少元？",
+    opts: ["66 元", "42 元", "45 元", "52 元"],
+    ok: 3,
+    per: [
+      "把超 3 吨的 12 吨全按 5 元算了（6 + 12×5 = 66）。",
+      "把超 3 吨的 12 吨全按 3 元算了，漏了超 10 吨的 5 元档。",
+      "15×3 = 45，漏了基本费 6 元和超 10 吨高价档。",
+      "正确：6 + (10−3)×3 + (15−10)×5 = 52 元。",
+    ],
+  },
+  solo: {
+    stem: "独立练手（填数字）：一个角的补角，比它的余角的 3 倍小 10°。求这个角的度数。",
+    ans: 40,
+    bad: "提示：设这个角为 x，列 180−x = 3(90−x)−10。",
+    ok: "正确：x = 40°（验算：补角 140°、余角 50°，3×50−10 = 140 ✓）。一次答对只核对本题，不称掌握。",
   },
 };
-const JUDGE_SCENE = `
-  <div class="num-big">03</div>
-  <div class="kick r" style="--d:.15s">见题 · 先判断</div>
-  <h2 class="jt-h r" style="--d:.35s">这道题涉及哪一掌？</h2>
-  <div class="p18 r" id="p18-5" style="--d:.6s" aria-label="十八掌位"></div>
-  <div class="opts r" style="--d:2.2s">
-    ${JUDGE.opts.map((o, i) => `<button class="opt" data-i="${i}" aria-label="${o}"><i class="k" aria-hidden="true">${"ABC"[i]}</i><span>${o}</span></button>`).join("")}
-  </div>
-  <div class="fb" aria-live="polite"></div>
-  <div class="rv"></div>`;
-// 拆题·判断拍(#42):先讲「见题不等于拆题」(见题看是哪一掌,拆题看错在哪),再判断错因四选一。
-// 选项等长、正解位不与拍 5 重复;揭晓 = 错因审题 + 判断依据 + 演示错法 46 与正确 39 连线算式
-// 并排对比,(15−3)×3 高亮「错在这一步」。排除口径同规格 §5.1:每步算得对→不是计算;
-// 「起步价」「超过」词义没用错→不是概念;没换做法→不是方法。
-const CAUSE = {
-  opts: ["概念", "计算", "审题", "方法"],
-  ok: 2,
-  per: {
-    "概念": "「起步价」「超过」的词义都没用错——不是概念错。",
-    "计算": "每步加法乘法都算得对——不是计算错。",
-    "审题": "「共加收 3 元」只适用超 10 千米的部分，他套给了全部超 3 千米的 12 千米——是审题错。",
-    "方法": "还是按题面分段计费，没有改换做法——不是方法错。",
-  },
+
+const state = {
+  intakeMode: null,     // null | "demo" | "file"
+  uploadName: "",
+  uploadUrl: "",
+  graded: false,
+  practiceTab: 0,       // 0=水费选择题, 1=补角余角填数字
+  waterPick: null,
+  waterDone: false,
+  soloVal: "",
+  soloStatus: null,
+  soloDone: false,
+  vcStep: 0,            // 0=录入试卷, 1=整页判题, 2=错题红笔解析, 3=同类练手
+  modalOpen: false,
 };
-const CAUSE_SCENE = `
-  <div class="num-big">04</div>
-  <div class="kick r" style="--d:.15s">拆题 · 再判断</div>
-  <div class="neq r" style="--d:.35s">
-    <span class="neq-h">见题不等于拆题</span>
-    <span class="neq-c"><b>见题</b>看是哪一掌</span>
-    <span class="neq-c"><b>拆题</b>看错在哪</span>
-  </div>
-  <h2 class="jt-h r" style="--d:.6s">这套错法，错在哪一类？</h2>
-  <div class="wrong r" style="--d:.85s">
-    <span class="lab">演示错法 · 演示数据</span>
-    ${eq(WRONG_EQ(false), 1, true)}
-  </div>
-  <div class="opts r" style="--d:2.6s">
-    ${CAUSE.opts.map((o, i) => `<button class="opt" data-i="${i}" aria-label="${o}"><i class="k" aria-hidden="true">${"ABCD"[i]}</i><span>${o}</span></button>`).join("")}
-  </div>
-  <div class="fb" aria-live="polite"></div>
-  <div class="rv">
-    <div class="rv-h">错因：<b>审题</b></div>
-    <div class="rv-basis">判断依据：题面写明的条件没有按写明的进入式子——「共加收 3 元」只适用超 10 千米的部分，却套给了全部超 3 千米的 12 千米。</div>
-    <div class="cmp">
-      <div class="cmp-s bad">
-        <div class="cmp-h">演示错法</div>
-        ${eq(WRONG_EQ(true), 0.15, true)}
-        <div class="cmp-cap">把「共加收 3 元」用到了全部超 3 千米的 12 千米</div>
-      </div>
-      <div class="cmp-s ok">
-        <div class="cmp-h">正确算法</div>
-        ${eq(RIGHT_EQ, 0.15, true)}
-        <div class="cmp-cap">只有超 10 千米的部分才按每千米 3 元</div>
-      </div>
-    </div>
-  </div>`;
-// 拆题·演示回复拍(#44):演示回复块落定,结构按规格 §5.4 四要素槽位——掌名、错因、
-// 39 元算法、排除句。文字先放占位,整块标「占位 · 待换真实输出」;
-// #43「真调 DeepSeek 冻结演示回复」完成后换真并改标「DeepSeek 真实输出 · 演示时预置播放」。
-const REPLY_SCENE = `
-  <div class="num-big">04</div>
-  <div class="kick r" style="--d:.15s">拆题 · 演示回复</div>
-  <div class="reply r" style="--d:.5s">
-    <div class="reply-h">
-      <span class="reply-t">演示回复</span>
-      <span class="ph-badge">占位 · 待换真实输出</span>
-    </div>
-    <ul class="rslots">
-      <li class="rslot"><b class="rslot-k">掌名</b><span class="rslot-v palm">见龙在田</span></li>
-      <li class="rslot"><b class="rslot-k">错因</b><span class="rslot-v">审题</span></li>
-      <li class="rslot"><b class="rslot-k">算法</b><span class="rslot-v eq-text">10 + (10−3)×2 + (15−10)×3 = 39</span></li>
-      <li class="rslot"><b class="rslot-k">排除句</b><span class="rslot-v">每步算得对——不是计算错；「起步价」「超过」词义没用错——不是概念错；仍按题面分段计费、没换做法——不是方法错</span></li>
-    </ul>
-  </div>
-  <p class="ph-note r" style="--d:1s">回复文字为占位——正式版将以真实大模型输出冻结替换</p>`;
-// 拆题·正式版流程示意拍(#44):四节点管线「行空板拍照 → 题目文本 → 大模型 API →
-// 掌名 + 错因」。拍照节点标「将由李赫愃用 Mind+ 制作」,其余节点标「正式版软件部分」;
-// 模型节点只展输入输出形状(提示词全文不上这一拍,全文留问辩附页);整拍标
-// 「正式版流程 · 尚未实现」;文案不点死单一型号,点名随实际试调。
-const FLOW_NODES = [
-  {t:"行空板拍照", a:"将由李赫愃用 Mind+ 制作"},
-  {t:"题目文本", a:"正式版软件部分"},
-  {t:"大模型 API", a:"正式版软件部分",
-   io:[["输入","题面 + 已立掌名单"],["输出","掌名 + 错因 + 要点"]]},
-  {t:"掌名 + 错因", a:"正式版软件部分"},
-];
-// 正式版管线渲染(#44 起,#47 复用):拍 8 示意拍与拍 12 问辩附页流程图道具画同一张图。
-const flowPipeline = (base) => `
-  <div class="fl">
-    ${FLOW_NODES.map((n, i) => `
-      ${i ? `<div class="fl-ar r" style="--d:${(base - 0.25 + i * 0.5).toFixed(2)}s"></div>` : ""}
-      <div class="fl-n${n.io ? " api" : ""} r" style="--d:${(base + i * 0.5).toFixed(2)}s">
-        <span class="fl-t">${n.t}</span>
-        <span class="fl-a">${n.a}</span>
-        ${n.io ? `<div class="fl-io">${n.io.map(([k, v]) => `<div class="fl-io-r"><span class="io-k">${k}</span><span>${v}</span></div>`).join("")}</div>` : ""}
-      </div>`).join("")}
-  </div>`;
-const FLOW_SCENE = `
-  <div class="num-big">04</div>
-  <div class="kick r" style="--d:.15s">拆题 · 正式版流程示意</div>
-  <div class="r" style="--d:.4s"><span class="draft">正式版流程 · 尚未实现</span></div>
-  ${flowPipeline(0.7)}
-  <p class="fl-cap r" style="--d:2.5s">计划接入 DeepSeek 等国产大模型 API</p>`;
-// 练习·引导练习拍(#45):阶梯水费题面(规格 §5.2 原文)拆条件片落位,题面角标
-// 「演示数据」。选项四枚 66 / 42 / 45 / 52 等长、正解位不与拍 5/6 重复;选项延时
-// 落定留出思考时间。选错标错可重选、即时带该项的具体错误;选对落定解锁,
-// 揭晓 52 元连线算式(正确三段各按各的价)。
-const WATER = {
-  opts: ["66", "42", "45", "52"],
-  ok: 3,
-  per: {
-    "66": "把超过 3 吨的 12 吨全按每吨 5 元算了：6 + 12×5 = 66——只有超 10 吨的那 5 吨才按 5 元。",
-    "42": "把超过 3 吨的 12 吨全按每吨 3 元算了：6 + 12×3 = 42——超 10 吨的部分该按 5 元。",
-    "45": "只认一档：15×3 = 45,15 吨全按每吨 3 元——漏了基本费 6 元,也漏了超 10 吨的高价。",
-    "52": "三段各按各的价：6 + (10−3)×3 + (15−10)×5 = 52。",
-  },
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+));
+
+const renderGradeMark = (q) => {
+  if (!state.graded) return `<span style="font-size:12px;color:var(--mut)">待批改</span>`;
+  return q.correct
+    ? `<span class="mark-ok">✓<small>跳过</small></span>`
+    : `<span class="mark-bad">✗<small>进错题解析</small></span>`;
 };
-const WATER_EQ = [{t:"6"}, "+", {t:"(10−3)×3"}, "+", {t:"(15−10)×5"}, "=", {t:"52", end:1}];
-const PRACTICE_SCENE = `
-  <div class="num-big">05</div>
-  <div class="kick r" style="--d:.15s">练习 · 引导练习</div>
-  <div class="prob">
-    <span class="corner">演示数据</span>
-    <p class="ptext r" style="--d:.3s">某市自来水收费：每月用水 3 吨以内（含 3 吨）收基本费 6 元；超过 3 吨的部分每吨 3 元；超过 10 吨的部分每吨 5 元。小红家这个月用水 15 吨，应交水费多少元？</p>
-    <div class="chips">
-      <div class="chip r" style="--d:.8s"><b>①</b>3 吨以内（含 3 吨）收基本费 6 元</div>
-      <div class="chip r" style="--d:1.05s"><b>②</b>超过 3 吨的部分每吨 3 元</div>
-      <div class="chip r" style="--d:1.3s"><b>③</b>超过 10 吨的部分每吨 5 元</div>
-      <div class="chip r" style="--d:1.55s"><b>④</b>小红家用水 15 吨</div>
-    </div>
-  </div>
-  <h2 class="jt-h r" style="--d:1.9s">先自己算一算：这 15 吨，应交多少元？</h2>
-  <div class="opts r" style="--d:3.2s">
-    ${WATER.opts.map((o, i) => `<button class="opt" data-i="${i}" aria-label="${o}"><i class="k" aria-hidden="true">${"ABCD"[i]}</i><span>${o}</span></button>`).join("")}
-  </div>
-  <div class="fb" aria-live="polite"></div>
-  <div class="rv">
-    <div class="rv-h">答对了：<b>52 元</b></div>
-    <div class="rv-basis">三段各按各的价——基本费 6 元 + 超 3 吨段每吨 3 元 + 超 10 吨段每吨 5 元</div>
-    ${eq(WATER_EQ, 0.15, true)}
-  </div>`;
-// 练习·独立解题拍(#45):补角余角题面(规格 §5.3 原文),只留题面交数字——无选项、
-// 不提示掌名,题面角标「演示数据」。交错标错可重交,提示只给设元口径不泄答案;
-// 交对 40 落定解锁,反馈展示算式 180−x = 3(90−x)−10 → x = 40 与验算,
-// 一次答对只核对本题,不称掌握。
-const SOLO = {
-  ans: 40,
-  bad: "把「补角」「余角」先写成 180−x 与 90−x，再按「比余角的 3 倍小 10°」列等式。",
-  ok: "这个角是 40°——核对过程：",
-};
-const SOLO_SCENE = `
-  <div class="num-big">05</div>
-  <div class="kick r" style="--d:.15s">练习 · 独立解题</div>
-  <div class="prob">
-    <span class="corner">演示数据</span>
-    <p class="ptext r" style="--d:.3s">一个角的补角，比它的余角的 3 倍小 10°。求这个角的度数。</p>
-  </div>
-  <h2 class="jt-h r" style="--d:.9s">这回没有选项——算出度数，把数字交上来。</h2>
-  <div class="numin r" style="--d:2s">
-    <input class="numin-in" type="number" step="any" inputmode="decimal" placeholder="?" aria-label="这个角的度数">
-    <span class="numin-unit">°</span>
-    <button class="numin-go">提交</button>
-  </div>
-  <div class="fb" aria-live="polite"></div>
-  <div class="rv">
-    <div class="rv-h">核对：<b>x = 40°</b></div>
-    <div class="solo-eq">180−x = 3(90−x)−10 → x = 40</div>
-    <div class="rv-basis">验算：补角 140°、余角 50°，3×50−10 = 140 ✓</div>
-    <div class="rv-basis">一次答对只核对本题，不称掌握。</div>
-  </div>`;
-// 招式速查卡拍(#46):一次演示的收尾拍——翻面动效(3D rotateY,backface 隐藏的双面卡,
-// 入场自背面「掌」翻向正面)后定格,只出本次所教那一掌的完整卡。
-// 卡面四要素:掌名见龙在田、判断依据「题面写明的条件,按写明的顺序展开」、破解思路、
-// 本次易错点(把「共加收 3 元」用到了全部超 3 千米的 12 千米);知识点小标签「分段计费」,
-// 卡标「草稿 · 待确认」(速查卡文字未定,见规格 §8.1)。
-// 潜龙勿用只作卡下一行简短提示,待立掌位不出卡;定格收尾,无片尾卡。
-const CARD_SCENE = `
-  <div class="num-big">06</div>
-  <div class="kick r" style="--d:.15s">招式速查卡</div>
-  <div class="qc-box">
-    <div class="qc-flip">
-      <div class="qc-face qc-back">掌</div>
-      <div class="qc-face qc-front">
-        <span class="draft">草稿 · 待确认</span>
-        <h3 class="qc-name">见龙在田</h3>
-        <div class="qc-cols">
-          <dl><dt>判断依据</dt><dd>题面写明的条件，按写明的顺序展开</dd></dl>
-          <dl><dt>破解思路</dt><dd>按写明的顺序把每个条件各写成一步，逐步对着题面算下去</dd></dl>
-          <dl class="qc-wide"><dt>本次易错点</dt><dd>把「共加收 3 元」用到了全部超 3 千米的 12 千米——只有超 10 千米的部分才按每千米 3 元</dd></dl>
+
+const renderIntakePreview = () => {
+  if (state.intakeMode === "demo") {
+    return `
+      <div class="mini-sheet" aria-label="演示预置试卷缩略图">
+        <div class="mini-sheet-hd">
+          <span class="mini-sheet-title">${DATA.paperTitle}</span>
+          <span class="mini-sheet-meta">演示拍照录入 · 3 题</span>
         </div>
-        <div class="qc-tags"><span class="qc-tag">分段计费</span></div>
+        <div class="mini-q"><b>1.</b> 笔记本每本 4 元，买 5 本应付多少元？<span class="mini-ans">4 × 5 = 20</span></div>
+        <div class="mini-q"><b>2.</b> 某市出租车分段计费，乘车 15 千米应付多少元？<span class="mini-ans">10 + (15−3)×3 = 46</span></div>
+        <div class="mini-q"><b>3.</b> 长方形长 8 厘米、宽 5 厘米，周长是多少？<span class="mini-ans">(8 + 5)×2 = 26</span></div>
+      </div>`;
+  }
+  if (state.intakeMode === "file") {
+    return `<img class="upload-preview" src="${state.uploadUrl}" alt="本地选中的试卷图片预览">`;
+  }
+  return `
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <rect x="8" y="6" width="28" height="32" rx="2" stroke="#6b7078" stroke-width="1.6"/>
+      <path d="M14 15H30M14 21H26M14 27H22" stroke="#9d9689" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="31" cy="30" r="6" fill="#f2efe7" stroke="#2c2f36" stroke-width="1.5"/>
+      <circle cx="31" cy="30" r="2.2" fill="#2c2f36"/>
+    </svg>
+    <div class="capture-empty-title">把做完的一页试卷放进来</div>
+    <p class="capture-empty-sub">支持点击上方「模拟拍照录入」载入演示练习卷，或从电脑选一张本地试卷图片做预览。</p>`;
+};
+
+const renderIntakeStep = () => {
+  const statusLine = state.intakeMode === "demo"
+    ? `<span><strong>已载入：</strong>${DATA.paperTitle}（演示预置，共 3 题；真实拍照与 OCR 切题尚未实现）</span>`
+    : state.intakeMode === "file"
+      ? `<span><strong>本地预览：</strong>${escapeHtml(state.uploadName)}（仅页面预览；OCR 未实现，下一步将用预置练习卷继续演示）</span>`
+      : `<span>当前未录入试卷 · 正式版计划由行空板 K10 摄像头或网页选图录入</span>`;
+
+  return `
+    <article class="paper">
+      <header class="paper-head">
+        <div>
+          <h1 class="paper-title">录入试卷或练习页</h1>
+          <div class="paper-sub">先拍照或选图，系统再按整页逐题判对错</div>
+        </div>
+        <div class="intake-actions">
+          <button class="btn ${state.intakeMode === "demo" ? "light" : "red"}" type="button" data-intake-demo>
+            ${state.intakeMode === "demo" ? "已拍照（演示卷）" : "模拟拍照录入（演示）"}
+          </button>
+          <label class="file-label">
+            <span>从本地选图</span>
+            <input class="file-input" type="file" accept="image/*" data-intake-file>
+          </label>
+        </div>
+      </header>
+      <div class="intake-body">
+        <div class="capture-frame">
+          ${renderIntakePreview()}
+        </div>
+        <div class="intake-status">
+          ${statusLine}
+          ${state.intakeMode ? `<button class="link-btn" type="button" data-intake-reset>重新录入</button>` : ""}
+        </div>
+      </div>
+    </article>`;
+};
+
+const renderRedAnalysis = () => {
+  const a = DATA.questions[1].analysis;
+  return `
+    <div class="red-note">
+      <div class="red-row">
+        <span class="red-k">错因</span><b>${a.cause}</b> — ${a.causeDetail}
+      </div>
+      <div class="red-row eq-line">
+        <span class="red-k">订正</span>10 + <span class="strike-step">(15−3)×3</span> = 46 &nbsp;→&nbsp; <b>${a.rightEq}</b>
+      </div>
+      <div class="red-row">
+        <span class="red-k">AI 匹配方法</span><b>${a.aiMethod}</b><span class="ai-tag">自动匹配 · 演示预置</span>
+        <div style="font-size:13px;color:var(--mut);margin-top:2px">${a.aiMethodExplain}</div>
+      </div>
+      <div class="red-row" style="font-size:12px;color:var(--mut)">
+        排除其他错因：${a.exclude}（当前回复为占位，正式版由大模型生成）
+      </div>
+    </div>`;
+};
+
+const renderPracticeWidget = () => `
+  <div>
+    <div style="display:flex;gap:14px;font-size:13px;margin-bottom:8px">
+      <button class="link-btn" style="${state.practiceTab === 0 ? "color:var(--ink);font-weight:700" : ""}" type="button" data-ptab="0">
+        练手 1：阶梯水费${state.waterDone ? " ✓" : ""}
+      </button>
+      <button class="link-btn" style="${state.practiceTab === 1 ? "color:var(--ink);font-weight:700" : ""}" type="button" data-ptab="1">
+        练手 2：补角余角${state.soloDone ? " ✓" : ""}
+      </button>
+    </div>
+    ${state.practiceTab === 0 ? `
+      <p class="q-stem" style="font-size:14px">${DATA.water.stem}</p>
+      <div class="choices">
+        ${DATA.water.opts.map((o, i) => {
+          const cls = state.waterPick === i ? (i === DATA.water.ok ? "ok" : "bad") : (state.waterDone && i === DATA.water.ok ? "ok" : "");
+          const dis = state.waterDone || (state.waterPick === i && i !== DATA.water.ok);
+          return `<button class="choice ${cls}" type="button" data-water="${i}" ${dis ? "disabled" : ""}>${o}</button>`;
+        }).join("")}
+      </div>
+      ${state.waterPick != null ? `<p class="p-fb ${state.waterPick === DATA.water.ok ? "ok" : "bad"}">${DATA.water.per[state.waterPick]}</p>` : ""}
+    ` : `
+      <p class="q-stem" style="font-size:14px">${DATA.solo.stem}</p>
+      <div class="num-row">
+        <input class="num-in" type="number" step="any" inputmode="decimal" placeholder="?" aria-label="度数"
+          data-solo-in value="${state.soloVal}" ${state.soloDone ? "disabled" : ""}>
+        <span style="font-family:var(--serif)">°</span>
+        <button class="btn light" style="padding:5px 12px;font-size:13px" type="button" data-solo-go ${state.soloDone ? "disabled" : ""}>核对</button>
+      </div>
+      ${state.soloStatus ? `<p class="p-fb ${state.soloStatus === "ok" ? "ok" : "bad"}">${
+        state.soloStatus === "ok" ? DATA.solo.ok : state.soloStatus === "empty" ? "请输入数字。" : DATA.solo.bad
+      }</p>` : ""}
+    `}
+  </div>`;
+
+const renderModal = () => !state.modalOpen ? "" : `
+  <div class="modal-bg" data-modal="close" role="dialog" aria-modal="true" aria-label="真实进度与问辩说明">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3>真实进度与问辩说明 <button class="link-btn" type="button" data-modal="close">关闭</button></h3>
+      <p style="font-size:13px;color:var(--mut)">${DATA.attr}。</p>
+      <table class="info-tbl">
+        <tr><th>试卷录入与预览</th><td>「从本地选图」仅在浏览器内存里显示图片预览；行空板拍照、OCR 文字识别与自动切题<b>尚未实现</b>。</td></tr>
+        <tr><th>试卷与批改</th><td>当前为<b>演示预置数据</b>（模拟拍下 1 页 3 题，2 对 1 错）。</td></tr>
+        <tr><th>AI 自动匹配与回复</th><td>当前为<b>占位预置</b>；正式版计划接入 DeepSeek 等国产大模型自动匹配「降题十八掌」方法并输出错因。</td></tr>
+        <tr><th>行空板 K10 硬件</th><td><b>设计示意，尚未实物制作</b>；将来由李赫愃用 Mind+ 积木制作拍照与按键功能。
+          <svg class="k10-mini" viewBox="0 0 360 130" fill="none" role="img" aria-label="行空板 K10 简笔示意">
+            <rect x="8" y="8" width="90" height="114" rx="10" stroke="#2c2f36" stroke-width="2" stroke-dasharray="6 4"/>
+            <circle cx="53" cy="24" r="6" stroke="#2c2f36" stroke-width="1.8"/>
+            <rect x="24" y="38" width="58" height="50" rx="4" fill="#ece8de" stroke="#2c2f36" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <circle cx="38" cy="104" r="7" stroke="#2c2f36" stroke-width="1.5"/><text x="38" y="108" font-size="9" text-anchor="middle" fill="#2c2f36">A</text>
+            <circle cx="68" cy="104" r="7" stroke="#2c2f36" stroke-width="1.5"/><text x="68" y="108" font-size="9" text-anchor="middle" fill="#2c2f36">B</text>
+            <path d="M60 24 H126" stroke="#6b7078"/><text x="132" y="28" font-size="11" fill="#1f2328">摄像头 · 拍整页试卷</text>
+            <path d="M82 64 H126" stroke="#6b7078"/><text x="132" y="68" font-size="11" fill="#1f2328">板载屏 · 预览题目</text>
+            <path d="M76 104 H126" stroke="#6b7078"/><text x="132" y="108" font-size="11" fill="#1f2328">A/B 键 · 查看已整理方法</text>
+          </svg>
+        </td></tr>
+      </table>
+    </div>
+  </div>`;
+
+function renderView() {
+  const steps = ["1. 录入试卷", "2. 整页判题", "3. 错题红笔解析", "4. 同类练手"];
+  let content = "";
+
+  if (state.vcStep === 0) {
+    content = renderIntakeStep();
+  } else if (state.vcStep === 1) {
+    const sourceHint = state.intakeMode === "file"
+      ? "本地图片 OCR 尚未实现，当前以预置练习卷继续演示 · 先整页判对错，只把错题剪出来讲"
+      : "已载入演示练习卷 · 先整页判对错，只把错题剪出来讲";
+    content = `
+      <article class="paper">
+        <header class="paper-head">
+          <div>
+            <h1 class="paper-title">${DATA.paperTitle}</h1>
+            <div class="paper-sub">${sourceHint}</div>
+          </div>
+          <button class="btn ${state.graded ? "light" : "red"}" type="button" data-grade ${state.graded ? "disabled" : ""}>
+            ${state.graded ? "已批改：2 对 1 错" : "批改这一页（演示）"}
+          </button>
+        </header>
+        ${DATA.questions.map((q) => `
+          <div class="va-q">
+            <div class="va-q-top">
+              <div style="flex:1">
+                <p class="q-stem"><span class="q-no">${q.no}</span>${q.stem}</p>
+                <div class="stu-ans"><small>作答</small>${q.ans}</div>
+              </div>
+              <div class="va-q-right">${renderGradeMark(q)}</div>
+            </div>
+          </div>`).join("")}
+      </article>`;
+  } else if (state.vcStep === 2) {
+    const q2 = DATA.questions[1];
+    content = `
+      <div class="vc-cutout">
+        <span class="vc-cutout-tag">从试卷剪出的错题 · 第 2 题</span>
+        <p class="q-stem"><span class="q-no">${q2.no}</span>${q2.stem}</p>
+        <div class="stu-ans"><small>原卷作答</small>${q2.ans}</div>
+        ${renderRedAnalysis()}
+      </div>`;
+  } else {
+    content = `
+      <article class="paper" style="padding:22px 26px">
+        <h2 class="paper-title" style="font-size:18px;margin-bottom:4px">针对第 2 题的同类巩固练习</h2>
+        <p class="paper-sub" style="margin-bottom:14px">演示数据 · 对应 AI 匹配的「见龙在田」方法</p>
+        ${renderPracticeWidget()}
+      </article>`;
+  }
+
+  const nextLabel = state.vcStep === 0
+    ? (state.intakeMode ? "进入整页判题 ›" : "跳过录入，看演示卷 ›")
+    : state.vcStep === 1 ? "看错题解析 ›" : "下一步 ›";
+
+  return `
+    <div class="vc-wrap">
+      <header class="vc-head">
+        <nav class="vc-steps" aria-label="四步审卷">
+          ${steps.map((s, i) => `<button class="vc-step ${state.vcStep === i ? "on" : ""}" type="button" data-vc-step="${i}" ${state.vcStep === i ? 'aria-current="step"' : ""}>${s}</button>`).join("")}
+        </nav>
+        <button class="link-btn" type="button" data-modal="open">硬件与真实进度说明</button>
+      </header>
+      ${content}
+      <div class="vc-nav">
+        <button class="btn light" type="button" data-vc-step="${Math.max(0, state.vcStep - 1)}" ${state.vcStep === 0 ? "disabled" : ""}>‹ 上一步</button>
+        <span style="font-size:12px;color:var(--mut)">${DATA.project} · 演示数据</span>
+        <button class="btn" type="button" data-vc-step="${Math.min(3, state.vcStep + 1)}" ${state.vcStep === 3 ? "disabled" : ""}>
+          ${nextLabel}
+        </button>
       </div>
     </div>
-  </div>
-  <p class="qc-line r" style="--d:2.3s">另一掌 · 潜龙勿用：管「题面没写明、要自己找出」的条件，本次不展开；其余十六掌位待立，不出卡</p>`;
-// 问辩附页(#47):速查卡后的两拍普通拍,导轨外(seg:null),常驻小标「问辩备查 ·
-// 不在正式演示流程内」——只摆事实道具帮李赫愃讲,不写答词。
-// 拍 12 道具一「正式版流程图」:与拍 8 同一张正式版管线图,标「正式版流程 · 尚未实现」。
-const QA_FLOW_SCENE = `
-  <div class="kick r" style="--d:.15s">问辩附页</div>
-  <h2 class="jt-h r" style="--d:.35s">正式版流程图</h2>
-  <div class="r" style="--d:.5s"><span class="draft">正式版流程 · 尚未实现</span></div>
-  ${flowPipeline(0.7)}
-  <p class="fl-cap r" style="--d:2.7s">计划接入 DeepSeek 等国产大模型 API</p>`;
-// 拍 13 道具二三「提示词全文」「DeepSeek 真实输出 · 演示时预置播放」说明:
-// 两格先放占位,标「占位 · 待换真实输出」,#43 真调冻结后换入库原文引用。
-// 提示词形状已定(输入「题面 + 已立掌名单」→ 输出「掌名 + 错因 + 要点」),全文未定;
-// 输出说明只写事实:演示现场不发请求,回复 = 真调一次冻结的输出,原文随规格入库。
-const QA_DOCS_SCENE = `
-  <div class="kick r" style="--d:.15s">问辩附页</div>
-  <h2 class="jt-h r" style="--d:.35s">提示词全文 · 真实输出说明</h2>
-  <div class="qa-docs">
-    <section class="qa-doc r" style="--d:.6s">
-      <div class="qa-doc-h">
-        <h3 class="qa-doc-t">提示词全文</h3>
-        <span class="ph-badge">占位 · 待换真实输出</span>
-      </div>
-      <div class="fl-io">
-        <div class="fl-io-r"><span class="io-k">输入</span><span>题面 + 已立掌名单</span></div>
-        <div class="fl-io-r"><span class="io-k">输出</span><span>掌名 + 错因 + 要点</span></div>
-      </div>
-      <div class="qa-slot">提示词全文占位——真调 DeepSeek 后换入库原文引用</div>
-    </section>
-    <section class="qa-doc r" style="--d:.9s">
-      <div class="qa-doc-h">
-        <h3 class="qa-doc-t">DeepSeek 真实输出 · 演示时预置播放</h3>
-        <span class="ph-badge">占位 · 待换真实输出</span>
-      </div>
-      <p class="qa-p">演示现场不发请求——演示回复是用正式版计划的提示词真调一次冻结的输出，提示词原文与模型原始输出随规格入库。</p>
-      <div class="qa-slot">模型原始输出占位——入库后在此引用原文</div>
-    </section>
-  </div>`;
-// 各拍正式画面按票补全;无正式画面的拍用骨架占位。cover = 该景兼作的续拍,不另生景。
-const CONTENT = {
-  2: {html: HW_SCENE, cover: ["3"]},
-  4: {html: MEET_SCENE},
-  5: {html: JUDGE_SCENE},
-  6: {html: CAUSE_SCENE},
-  7: {html: REPLY_SCENE},
-  8: {html: FLOW_SCENE},
-  9: {html: PRACTICE_SCENE},
-  10: {html: SOLO_SCENE},
-  11: {html: CARD_SCENE},
-  12: {html: QA_FLOW_SCENE},
-  13: {html: QA_DOCS_SCENE},
-};
-const COVERED = new Set(
-  Object.values(CONTENT).flatMap((c) => (c.cover || []).map(Number)),
-);
-for (let b = 2; b < NB; b++) {
-  if (COVERED.has(b)) continue;
-  const segName = BEATS[b].seg == null ? "问辩附页" : SEGMENTS[BEATS[b].seg];
-  const sec = document.createElement("section");
-  sec.className = "sc";
-  sec.dataset.beat = b;
-  const C = CONTENT[b];
-  if (C) {
-    sec.innerHTML = C.html;
-    if (C.cover) sec.dataset.cover = C.cover.join(" ");
-  } else {
-    sec.innerHTML = `${BEATS[b].seg == null ? "" : `<div class="num-big">0${BEATS[b].seg + 1}</div>`}
-    <div class="kick r" style="--d:.2s">${segName}</div>
-    <h2 class="ph-h r" style="--d:.4s">第 ${b} 拍</h2>
-    <p class="ph-p r" style="--d:.7s">骨架占位 · 此拍画面在后续票补全</p>`;
-  }
-  main.appendChild(sec);
-}
-// 已立掌名单:见龙在田、潜龙勿用。导轨小条与十八掌位完整阵列共用这同一份数据;
-// 其余十六位灰显「待立」,不预先写名称。
-const PALMS = ["见龙在田", "潜龙勿用"];
-document.querySelector(".mini18").innerHTML =
-  Array.from({length: 18}, (_, i) =>
-    i < PALMS.length ? `<i class="lit">${PALMS[i][0]}</i>` : "<i> </i>").join("");
-// 十八掌位完整阵列:已立掌深蓝亮起,其余虚线灰显「待立」;--d 逐格落定。
-// 使命开场与见题两拍共用,见题拍(#41)填充时复用。
-const fillP18 = (el, base) => {
-  el.innerHTML = Array.from({length: 18}, (_, i) => {
-    const d = `--d:${(base + i * 0.07).toFixed(2)}s`;
-    return i < PALMS.length ? `<i class="lit" style="${d}">${PALMS[i]}</i>` : `<i style="${d}">待立</i>`;
-  }).join("");
-};
-fillP18(document.getElementById("p18-1"), 0.9);
-fillP18(document.getElementById("p18-4"), 3.4);
-fillP18(document.getElementById("p18-5"), 0.9);
-const scenes = [...document.querySelectorAll(".sc")];
-
-// 见题输出规则(#41):一掌为本次重点(focus 格标「本次重点」);另有相关掌标「也涉及」(also);
-// 无掌适用时显示「暂无对应的掌」并关联一个灰色待立掌位(none)。不打每掌把握度。
-// 主线 verdict 只落见龙在田,also/none 两路在主线不触发。重用时先清旧标记再应用。
-function applyVerdict(v, sc) {
-  const cells = [...sc.querySelectorAll(".p18 i")];
-  cells.forEach((c) => {
-    c.classList.remove("focus", "also", "linked");
-    c.querySelectorAll(".tagx").forEach((t) => t.remove());
-  });
-  const tag = (txt) => `<em class="tagx">${txt}</em>`;
-  const cell = (name) => cells.find((c) => c.textContent === name);
-  if (v.none) {
-    const idle = cell("待立");
-    if (idle) {
-      idle.classList.add("linked");
-      idle.insertAdjacentHTML("beforeend", tag("暂无对应的掌"));
-    }
-  } else {
-    const focus = cell(v.focus);
-    if (focus) {
-      focus.classList.add("focus");
-      focus.insertAdjacentHTML("beforeend", tag("本次重点"));
-    }
-    (v.also || []).forEach((name) => {
-      const c = cell(name);
-      if (c) {
-        c.classList.add("also");
-        c.insertAdjacentHTML("beforeend", tag("也涉及"));
-      }
-    });
-  }
-  const rv = sc.querySelector(".rv");
-  if (rv) {
-    const per = Object.entries(v.per || {});
-    rv.innerHTML = `
-      <div class="rv-h">${v.none ? "暂无对应的掌" : `本次重点：<b>${v.focus}</b>`}</div>
-      ${v.basis ? `<div class="rv-basis">判断依据：${v.basis}</div>` : ""}
-      ${per.length ? `<ul class="rv-per">${per.map(([o, t]) => `<li><b>${o}</b>${t}</li>`).join("")}</ul>` : ""}`;
-  }
-}
-// 作答拍判定表(#41 起,#42、#45 接上):opts 选项文案顺序与正确位、per 逐项即时反馈文案;
-// onDone = 答对落定后的揭晓动作(揭晓元素常驻景内随 .done 自现的拍无需 onDone);
-// num = 数字作答拍的判定(拍 10,submitNum 消费),无 opts 不走 pick。
-const JUDGES = {
-  5: {opts: JUDGE.opts, ok: JUDGE.ok, per: JUDGE.verdict.per,
-      onDone: (sc) => applyVerdict(JUDGE.verdict, sc)},
-  6: CAUSE,
-  9: WATER,
-  10: {num: SOLO},
-};
-// 作答落定:done 写入 → 前进解锁,景加 .done 揭晓。pick 与 submitNum 共用;
-// 两种作答交互各自的输入停用与揭晓动作留在各自函数里。
-function settle(sc) {
-  done[+sc.dataset.beat] = true;
-  sc.classList.add("done");
-  navSync();
-}
-// 作答拍(#41):点击只用于作答拍。选错标 bad 并可重选、即时带该项解释;选对标 ok 才
-// 落定(settle → 前进解锁),全部选项停用并按判定表揭晓。元素在景内常驻,状态随 DOM 保留。
-// preset 由自动演示传入(#48):作答反馈带「预设演示」标,手动点击不显示此标,
-// 演示数据与预置反馈说明照旧。
-const PRESET = `<span class="preset">预设演示</span>`;
-function pick(btn, preset) {
-  const sc = btn.closest(".sc");
-  const b = +sc.dataset.beat;
-  const J = JUDGES[b];
-  if (done[b] || !J) return;
-  const i = +btn.dataset.i;
-  const ok = i === J.ok;
-  btn.classList.add(ok ? "ok" : "bad");
-  btn.disabled = true;
-  const fb = sc.querySelector(".fb");
-  fb.className = `fb ${ok ? "ok" : "bad"}`;
-  fb.innerHTML = `${preset ? PRESET : ""}<b>${ok ? "对" : "再想想"}</b>${J.per[J.opts[i]]}`;
-  if (ok) {
-    settle(sc);
-    sc.querySelectorAll(".opt").forEach((o) => (o.disabled = true));
-    if (J.onDone) J.onDone(sc);
-  }
-}
-// 独立解题拍(#45):数字作答拍,判定取自 JUDGES 表 num 槽。交错标 bad 提示设元口径
-// (不泄答案)、可重交;交对才 settle 解锁,输入与按钮停用,揭晓算式与验算随 .done
-// 自现。落定后 blur 掉焦点,演讲者直接按前进键。preset 同 pick(#48)。
-function submitNum(inp, preset) {
-  const sc = inp.closest(".sc");
-  const Q = JUDGES[+sc.dataset.beat]?.num;
-  if (!Q || done[+sc.dataset.beat]) return;
-  const v = parseFloat(inp.value);
-  const fb = sc.querySelector(".fb");
-  const ok = Number.isFinite(v) && Math.abs(v - Q.ans) < 1e-9;
-  inp.classList.remove("bad", "ok");
-  if (!ok) void inp.offsetWidth; // 重交再错时晃动画重播
-  inp.classList.add(ok ? "ok" : "bad");
-  fb.className = `fb ${ok ? "ok" : "bad"}`;
-  fb.innerHTML = `${preset ? PRESET : ""}<b>${ok ? "对" : "再想想"}</b>${ok ? Q.ok : Number.isFinite(v) ? Q.bad : "填一个数字再提交。"}`;
-  if (ok) {
-    settle(sc);
-    inp.disabled = true;
-    sc.querySelector(".numin-go").disabled = true;
-    inp.blur();
-  }
+    ${renderModal()}`;
 }
 
-const params = new URLSearchParams(location.search);
-const clampBeat = (n) => Math.max(0, Math.min(NB - 1, Number.isFinite(n) ? n : 0));
-let beat = clampBeat(parseInt(params.get("beat") || "0", 10));
-const done = {}; // 作答拍落定状态,pick / submitNum 作答落定后写入
-
-// 解说词草稿(#49,规格 §2):?notes=1 起手唤出,N 键唤出 / 隐藏;唤出后随 go 换当前拍文案。
-// 文案只在唤出时写进 DOM、隐藏即清空——「不进画面」连隐藏文本都不留,
-// 解说词引述画面文字也不会撞上既有测试的全文选择器。
-let narrOn = params.get("notes") === "1";
-function narrSync() {
-  narrT.textContent = narrOn ? BEATS[beat].notes || "" : "";
-  narr.hidden = !narrOn;
-}
-function narrToggle() {
-  narrOn = !narrOn;
-  narrSync();
-  syncUrl();
-}
-// beat 与 notes 两参数写回地址栏:?beat 恒同步当前拍,notes 唤出时留 1、隐藏时删净。
-function syncUrl() {
-  try {
-    const u = new URL(location.href);
-    u.searchParams.set("beat", beat);
-    if (narrOn) u.searchParams.set("notes", "1");
-    else u.searchParams.delete("notes");
-    history.replaceState(null, "", u);
-  } catch (e) {}
+const appEl = document.getElementById("app");
+function render() {
+  appEl.innerHTML = renderView();
 }
 
-function gated() {
-  const b = BEATS[beat];
-  return !!(b.gate && !done[beat]);
+appEl.addEventListener("click", (e) => {
+  if (e.target.closest("[data-intake-demo]")) {
+    if (state.uploadUrl) { URL.revokeObjectURL(state.uploadUrl); state.uploadUrl = ""; }
+    state.intakeMode = "demo";
+    state.uploadName = "";
+    render();
+    return;
+  }
+
+  if (e.target.closest("[data-intake-reset]")) {
+    if (state.uploadUrl) { URL.revokeObjectURL(state.uploadUrl); state.uploadUrl = ""; }
+    state.intakeMode = null;
+    state.uploadName = "";
+    render();
+    return;
+  }
+
+  if (e.target.closest("[data-grade]")) { state.graded = true; render(); return; }
+
+  const m = e.target.closest("[data-modal]");
+  if (m) { state.modalOpen = m.dataset.modal === "open"; render(); return; }
+
+  const pt = e.target.closest("[data-ptab]");
+  if (pt) { state.practiceTab = +pt.dataset.ptab; render(); return; }
+
+  const w = e.target.closest("[data-water]");
+  if (w && !state.waterDone) {
+    const i = +w.dataset.water;
+    state.waterPick = i;
+    if (i === DATA.water.ok) state.waterDone = true;
+    render();
+    return;
+  }
+
+  if (e.target.closest("[data-solo-go]")) { submitSolo(); return; }
+
+  const vs = e.target.closest("[data-vc-step]");
+  if (vs) { state.vcStep = +vs.dataset.vcStep; render(); return; }
+});
+
+appEl.addEventListener("change", (e) => {
+  if (e.target.matches("[data-intake-file]")) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (state.uploadUrl) URL.revokeObjectURL(state.uploadUrl);
+    state.uploadUrl = URL.createObjectURL(file);
+    state.uploadName = file.name;
+    state.intakeMode = "file";
+    render();
+  }
+});
+
+appEl.addEventListener("input", (e) => {
+  if (e.target.matches("[data-solo-in]")) state.soloVal = e.target.value;
+});
+
+function submitSolo() {
+  if (state.soloDone) return;
+  const v = parseFloat(state.soloVal);
+  if (!Number.isFinite(v)) state.soloStatus = "empty";
+  else if (Math.abs(v - DATA.solo.ans) < 1e-9) { state.soloStatus = "ok"; state.soloDone = true; }
+  else state.soloStatus = "bad";
+  render();
 }
-// 翻拍钮禁用态与 step 语义一致(#53):「下一拍」= 作答拍未答或末拍,「上一拍」= 片头卡。
-// go() 与 settle() 都调——作答落定不移拍,也要刷新解禁「下一拍」。record 下钮已移除,
-// 给游离节点置 disabled 是无害空操作,省一次分支。
-function navSync() {
-  bnavPrev.disabled = beat <= 0;
-  bnavNext.disabled = gated() || beat >= NB - 1;
-}
-function go(n) {
-  beat = clampBeat(n);
-  const B = BEATS[beat];
-  stage.dataset.beat = beat;
-  scenes.forEach((s) => {
-    const cont = (s.dataset.cover || "").split(" ").includes(String(beat));
-    s.classList.toggle("in", cont || +s.dataset.beat === beat);
-    s.classList.toggle("cont", cont);
-    s.classList.toggle("done", !!done[+s.dataset.beat]);
-  });
-  let pastCount = 0;
-  segLis.forEach((li) => {
-    const s = +li.dataset.seg;
-    const past = beat > segLast[s];
-    pastCount += past ? 1 : 0;
-    li.classList.toggle("on", B.seg === s);
-    li.classList.toggle("past", past);
-  });
-  // 进度线锚在轨顶下 20px:点亮段画到该段圆心,六段全过时画满整轨,导轨外拍(片头卡)为 0。
-  prog.style.height = B.seg != null ? `${segLis[B.seg].offsetTop + 2}px`
-    : pastCount === SEGMENTS.length ? `${railOl.clientHeight - 40}px` : "0px";
-  tent.textContent = (B.tag ? B.tag + "\n" : "") + (B.tent || TENT_STD);
-  notebar.textContent = B.note || "";
-  narrSync();
-  syncUrl();
-  autoArm();
-  navSync();
-}
-function step(d) {
-  if (d > 0 && gated()) return;
-  go(beat + d);
-}
+
 addEventListener("keydown", (e) => {
-  if (autoOn) autoStop();
-  if (e.key === "Enter" && e.target.matches(".numin-in")) { e.preventDefault(); submitNum(e.target); return; }
-  if (e.target.matches("input,textarea,select,[contenteditable]")) return;
-  if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); step(1); }
-  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); step(-1); }
-  else if (e.key === "n" || e.key === "N") narrToggle();
+  if (e.key === "Escape" && state.modalOpen) { state.modalOpen = false; render(); return; }
+  if (e.key === "Enter" && e.target.matches("[data-solo-in]")) { e.preventDefault(); submitSolo(); return; }
+  if (state.modalOpen || e.target.matches("input,textarea,select,[contenteditable]")) return;
+  if (e.key === "ArrowLeft" && state.vcStep > 0) { e.preventDefault(); state.vcStep--; render(); }
+  else if (e.key === "ArrowRight" && state.vcStep < 3) { e.preventDefault(); state.vcStep++; render(); }
 });
-stage.addEventListener("click", (e) => {
-  const o = e.target.closest(".opt");
-  if (o && BEATS[beat].gate) pick(o);
-  const g = e.target.closest(".numin-go");
-  if (g && BEATS[beat].gate) submitNum(g.closest(".sc").querySelector(".numin-in"));
-});
-// 自动演示备选(#48,规格 §2):?auto=1 同拍序一遍自动走完,预算 3–4 分钟(非硬限,
-// 全表合计约 3 分半)。AUTO_PLAN 逐拍节奏(秒):hold=该拍停留总时长;作答拍 act=
-// 预设作答动作——{t,ok} 按判定表答对(选项拍选正解项、数字拍填正解提交),{t,opt}
-// 先选错(拍 9 含一次选错再纠正,t 均为入拍后秒数)。每拍留足讲解、思考与反馈时间;
-// 到末拍自停不循环,键盘任意输入接管停自动。
-const AUTO_PLAN = [
-  {hold:5},                                  // 0  片头卡
-  {hold:15},{hold:15},{hold:12},             // 1–3 使命开场、硬件示意两拍
-  {hold:20},                                 // 4  见题·呈现
-  {hold:16, act:[{t:6,ok:1}]},               // 5  见题·判断
-  {hold:17, act:[{t:6,ok:1}]},               // 6  拆题·判断
-  {hold:15},{hold:15},                       // 7–8 演示回复、正式版流程
-  {hold:21, act:[{t:7,opt:0},{t:12,ok:1}]},  // 9  引导练习:先错(66)再纠正(52)
-  {hold:17, act:[{t:6,ok:1}]},               // 10 独立解题:填 40 提交
-  {hold:15},                                 // 11 招式速查卡
-  {hold:10},{hold:10},                       // 12–13 问辩附页
-];
-let autoOn = params.get("auto") === "1";
-let autoTimers = [];
-function autoClear() {
-  autoTimers.forEach(clearTimeout);
-  autoTimers = [];
-}
-function autoStop() {
-  autoOn = false;
-  autoClear();
-}
-// go 每进一拍按表重排:act 到点只在仍未答定时出手(手动已答不抢),hold 到点走下一步;
-// 键盘输入接管后 autoOn 为假,整组排程不再产生。
-function autoArm() {
-  autoClear();
-  if (!autoOn || beat >= NB - 1) return;
-  const P = AUTO_PLAN[beat] || {};
-  const J = JUDGES[beat] || {};
-  const sc = scenes.find((s) => +s.dataset.beat === beat);
-  const at = (t, fn) => autoTimers.push(setTimeout(fn, t * 1000));
-  (P.act || []).forEach((a) =>
-    at(a.t, () => {
-      if (!autoOn || done[beat] || !sc) return;
-      const btn = (i) => sc.querySelectorAll(".opt")[i];
-      if (a.opt != null) {
-        if (btn(a.opt) && !btn(a.opt).disabled) pick(btn(a.opt), true);
-      } else if (a.ok && J.opts) {
-        if (btn(J.ok) && !btn(J.ok).disabled) pick(btn(J.ok), true);
-      } else if (a.ok && J.num) {
-        const inp = sc.querySelector(".numin-in");
-        if (inp && !inp.disabled) {
-          inp.value = J.num.ans;
-          submitNum(inp, true);
-        }
-      }
-    }),
-  );
-  // hold 到点仍 gating(act 未落定,正常到不了这)则重排本拍,不让自动演示半路冻住。
-  at(P.hold || 12, () => { if (!autoOn) return; if (gated()) autoArm(); else step(1); });
-}
-function fit() {
-  scaler.style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`;
-}
-addEventListener("resize", fit);
-// record=1:纯舞台——指针不进画面,翻拍钮整组移除、导轨点击不接线(#53)。
-if (params.get("record") === "1") {
-  stage.dataset.record = "1";
-  document.getElementById("bnav").remove();
-} else {
-  // 翻拍钮直调 step(#53):gating、首末禁用、自动演示接管全与键盘同一条路径;
-  // 点完 blur 防焦点驻留——否则空格键会同时触发键盘映射和按钮点击,连跳两拍。
-  bnavPrev.addEventListener("click", (e) => {
-    e.currentTarget.blur();
-    if (autoOn) autoStop();
-    step(-1);
-  });
-  bnavNext.addEventListener("click", (e) => {
-    e.currentTarget.blur();
-    if (autoOn) autoStop();
-    step(1);
-  });
-  // 导轨整列热区:触点 Y 吸附最近段圆心,go 直达该段第一拍——作答拍未答也能跳;
-  // stopPropagation 防点击冒泡进舞台的作答委托(导轨在 stage 内)。
-  const segFirst = SEGMENTS.map((_, s) => BEATS.findIndex((b) => b.seg === s));
-  railEl.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (autoOn) autoStop();
-    let seg = 0, dist = Infinity;
-    segLis.forEach((li) => {
-      const r = li.getBoundingClientRect();
-      const d = Math.abs(e.clientY - (r.top + r.height / 2));
-      if (d < dist) { dist = d; seg = +li.dataset.seg; }
-    });
-    go(segFirst[seg]);
-  });
-}
-fit();
-go(beat);
+
+render();
 </script>
 </body>
 </html>
