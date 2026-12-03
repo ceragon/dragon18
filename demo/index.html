@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>见题拆题之降题十八掌 · 软件 Demo</title>
 <!--
-正式软件 Demo（参照选定方案 C「四步审卷」改版）：
-1. 录入试卷 → 2. 整页判题 → 3. 错题红笔解析 → 4. 同类练手。
+正式软件 Demo：
+1. 录入试卷 → 2. 读卷录入（分题校对 · 每题一块 → 判卷）→ 3. 错题逐题分析。
 - 采用试卷质感（印刷题干 + 蓝黑学生作答 + 红笔 ✓/✗ 批改与波浪线标错步）。
-- 去掉用户手动选掌，改为 AI 自动匹配掌位（当前为预置演示，正式版由大模型自动匹配）。
+- 见题、拆题、解题由系统自动给出（当前为预置）；拓题、降题由学生作答。
 - 硬件设计示意（行空板 K10 未实物制作）、录入/OCR/切题/判题管线（尚未实现，本地选图仅做浏览器内存预览）、
   占位回复（待换真实输出）与制作归属收在右上角「硬件与真实进度说明」弹窗中，如实区分演示数据与未实现部分。
 - 保留原字体子集内嵌块（FONT-SUBSET），离线双击可用；若需重算字集可重跑 scripts/embed-fonts.py。
@@ -242,6 +242,27 @@ button:disabled { cursor: default; opacity: .45; }
   display: flex; justify-content: space-between; align-items: center; margin-top: 18px;
 }
 
+.cuts { display: flex; flex-direction: column; gap: 12px; }
+.cut-card {
+  background: var(--paper);
+  border: 1px solid #cfc9bc;
+  box-shadow: 0 2px 14px rgba(30, 26, 18, .08);
+  padding: 16px 18px 14px;
+}
+.cut-no { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--pen-red); margin-bottom: 6px; }
+.cut-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.verdict { font-size: 13px; font-weight: 700; }
+.verdict.ok { color: var(--pen-ok); }
+.verdict.bad { color: var(--pen-red); }
+.va-q.current { background: #f7f4ec; }
+.va-q-right { white-space: nowrap; }
+
+.subrail { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; padding: 0; list-style: none; }
+.subrail li { font-size: 13px; color: var(--mut); padding: 4px 10px; border: 1px solid #c9c3b6; border-radius: 999px; background: var(--paper); }
+.subrail li.on { border-color: var(--pen-red); color: var(--ink); font-weight: 700; }
+.subrail li.done { color: var(--pen-ok); border-color: var(--pen-ok); }
+.who { font-size: 11px; letter-spacing: .08em; margin-left: 4px; }
+
 @media (max-width: 820px) {
   .paper-head, .va-q, .intake-body { padding-left: 16px; padding-right: 16px; }
 }
@@ -307,21 +328,6 @@ const DATA = {
   },
 };
 
-const state = {
-  intakeMode: null,     // null | "demo" | "file"
-  uploadName: "",
-  uploadUrl: "",
-  graded: false,
-  practiceTab: 0,       // 0=水费选择题, 1=补角余角填数字
-  waterPick: null,
-  waterDone: false,
-  soloVal: "",
-  soloStatus: null,
-  soloDone: false,
-  vcStep: 0,            // 0=录入试卷, 1=整页判题, 2=错题红笔解析, 3=同类练手
-  modalOpen: false,
-};
-
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
 ));
@@ -372,7 +378,7 @@ const renderIntakeStep = () => {
       <header class="paper-head">
         <div>
           <h1 class="paper-title">录入试卷或练习页</h1>
-          <div class="paper-sub">先拍照或选图，系统再按整页逐题判对错</div>
+          <div class="paper-sub">先拍照或选图，再分题校对、判卷</div>
         </div>
         <div class="intake-actions">
           <button class="btn ${state.intakeMode === "demo" ? "light" : "red"}" type="button" data-intake-demo>
@@ -396,60 +402,6 @@ const renderIntakeStep = () => {
     </article>`;
 };
 
-const renderRedAnalysis = () => {
-  const a = DATA.questions[1].analysis;
-  return `
-    <div class="red-note">
-      <div class="red-row">
-        <span class="red-k">错因</span><b>${a.cause}</b> — ${a.causeDetail}
-      </div>
-      <div class="red-row eq-line">
-        <span class="red-k">订正</span>10 + <span class="strike-step">(15−3)×3</span> = 46 &nbsp;→&nbsp; <b>${a.rightEq}</b>
-      </div>
-      <div class="red-row">
-        <span class="red-k">AI 匹配方法</span><b>${a.aiMethod}</b><span class="ai-tag">自动匹配 · 演示预置</span>
-        <div style="font-size:13px;color:var(--mut);margin-top:2px">${a.aiMethodExplain}</div>
-      </div>
-      <div class="red-row" style="font-size:12px;color:var(--mut)">
-        排除其他错因：${a.exclude}（当前回复为占位，正式版由大模型生成）
-      </div>
-    </div>`;
-};
-
-const renderPracticeWidget = () => `
-  <div>
-    <div style="display:flex;gap:14px;font-size:13px;margin-bottom:8px">
-      <button class="link-btn" style="${state.practiceTab === 0 ? "color:var(--ink);font-weight:700" : ""}" type="button" data-ptab="0">
-        练手 1：阶梯水费${state.waterDone ? " ✓" : ""}
-      </button>
-      <button class="link-btn" style="${state.practiceTab === 1 ? "color:var(--ink);font-weight:700" : ""}" type="button" data-ptab="1">
-        练手 2：补角余角${state.soloDone ? " ✓" : ""}
-      </button>
-    </div>
-    ${state.practiceTab === 0 ? `
-      <p class="q-stem" style="font-size:14px">${DATA.water.stem}</p>
-      <div class="choices">
-        ${DATA.water.opts.map((o, i) => {
-          const cls = state.waterPick === i ? (i === DATA.water.ok ? "ok" : "bad") : (state.waterDone && i === DATA.water.ok ? "ok" : "");
-          const dis = state.waterDone || (state.waterPick === i && i !== DATA.water.ok);
-          return `<button class="choice ${cls}" type="button" data-water="${i}" ${dis ? "disabled" : ""}>${o}</button>`;
-        }).join("")}
-      </div>
-      ${state.waterPick != null ? `<p class="p-fb ${state.waterPick === DATA.water.ok ? "ok" : "bad"}">${DATA.water.per[state.waterPick]}</p>` : ""}
-    ` : `
-      <p class="q-stem" style="font-size:14px">${DATA.solo.stem}</p>
-      <div class="num-row">
-        <input class="num-in" type="number" step="any" inputmode="decimal" placeholder="?" aria-label="度数"
-          data-solo-in value="${state.soloVal}" ${state.soloDone ? "disabled" : ""}>
-        <span style="font-family:var(--serif)">°</span>
-        <button class="btn light" style="padding:5px 12px;font-size:13px" type="button" data-solo-go ${state.soloDone ? "disabled" : ""}>核对</button>
-      </div>
-      ${state.soloStatus ? `<p class="p-fb ${state.soloStatus === "ok" ? "ok" : "bad"}">${
-        state.soloStatus === "ok" ? DATA.solo.ok : state.soloStatus === "empty" ? "请输入数字。" : DATA.solo.bad
-      }</p>` : ""}
-    `}
-  </div>`;
-
 const renderModal = () => !state.modalOpen ? "" : `
   <div class="modal-bg" data-modal="close" role="dialog" aria-modal="true" aria-label="真实进度与问辩说明">
     <div class="modal" onclick="event.stopPropagation()">
@@ -458,7 +410,7 @@ const renderModal = () => !state.modalOpen ? "" : `
       <table class="info-tbl">
         <tr><th>试卷录入与预览</th><td>「从本地选图」仅在浏览器内存里显示图片预览；行空板拍照、OCR 文字识别与自动切题<b>尚未实现</b>。</td></tr>
         <tr><th>试卷与批改</th><td>当前为<b>演示预置数据</b>（模拟拍下 1 页 3 题，2 对 1 错）。</td></tr>
-        <tr><th>AI 自动匹配与回复</th><td>当前为<b>占位预置</b>；正式版计划接入 DeepSeek 等国产大模型自动匹配「降题十八掌」方法并输出错因。</td></tr>
+        <tr><th>AI 自动匹配与回复</th><td>见题、拆题、解题当前为<b>预置的自动结果</b>；拓题、降题由学生作答。正式版计划由大模型生成前三步。</td></tr>
         <tr><th>行空板 K10 硬件</th><td><b>设计示意，尚未实物制作</b>；将来由李赫愃用 Mind+ 积木制作拍照与按键功能。
           <svg class="k10-mini" viewBox="0 0 360 130" fill="none" role="img" aria-label="行空板 K10 简笔示意">
             <rect x="8" y="8" width="90" height="114" rx="10" stroke="#2c2f36" stroke-width="2" stroke-dasharray="6 4"/>
@@ -475,75 +427,215 @@ const renderModal = () => !state.modalOpen ? "" : `
     </div>
   </div>`;
 
-function renderView() {
-  const steps = ["1. 录入试卷", "2. 整页判题", "3. 错题红笔解析", "4. 同类练手"];
-  let content = "";
+const ORDER = ["intake", "proof", "grade", "see", "break", "solve", "stretch", "drill"];
+const STEPS = ["1. 录入试卷", "2. 读卷录入", "3. 错题逐题分析"];
+const ANALYSIS = ["see", "break", "solve", "stretch", "drill"];
+const ANALYSIS_LABEL = { see: "见题", break: "拆题", solve: "解题", stretch: "拓题", drill: "降题" };
+const AI_BEATS = ["see", "break", "solve"];
+const STRETCH = {
+  stem: "规则不变。若把超出 3 千米的 12 千米全部按每千米 3 元算，会比正确费用多付多少元？",
+  opts: ["12 元", "7 元", "4 元", "10 元"],
+  ok: 1,
+  per: [
+    "这是多出来的千米数，不是多付的钱。",
+    "错算 46 元，正确 39 元，多付 7 元。多出来的是 3 到 10 千米每千米多算的 1 元。",
+    "只算了其中一段的差价，12 千米没有全部多算。",
+    "把两档价直接相乘了，没有回到 39 元。",
+  ],
+};
 
-  if (state.vcStep === 0) {
-    content = renderIntakeStep();
-  } else if (state.vcStep === 1) {
-    const sourceHint = state.intakeMode === "file"
-      ? "本地图片 OCR 尚未实现，当前以预置练习卷继续演示 · 先整页判对错，只把错题剪出来讲"
-      : "已载入演示练习卷 · 先整页判对错，只把错题剪出来讲";
-    content = `
-      <article class="paper">
-        <header class="paper-head">
-          <div>
-            <h1 class="paper-title">${DATA.paperTitle}</h1>
-            <div class="paper-sub">${sourceHint}</div>
-          </div>
-          <button class="btn ${state.graded ? "light" : "red"}" type="button" data-grade ${state.graded ? "disabled" : ""}>
-            ${state.graded ? "已批改：2 对 1 错" : "批改这一页（演示）"}
-          </button>
-        </header>
-        ${DATA.questions.map((q) => `
-          <div class="va-q">
-            <div class="va-q-top">
-              <div style="flex:1">
-                <p class="q-stem"><span class="q-no">${q.no}</span>${q.stem}</p>
-                <div class="stu-ans"><small>作答</small>${q.ans}</div>
-              </div>
-              <div class="va-q-right">${renderGradeMark(q)}</div>
+const state = {
+  intakeMode: null,
+  uploadName: "",
+  uploadUrl: "",
+  beat: "intake",
+  cuts: { q1: null, q2: null, q3: null },
+  rejected: false,
+  stretchPick: null,
+  drillPick: null,
+  modalOpen: false,
+};
+
+function cutsAllOk() {
+  return DATA.questions.every((q) => state.cuts[q.id] === "ok");
+}
+
+function majorOf(beat) {
+  if (beat === "intake") return 0;
+  if (beat === "proof" || beat === "grade") return 1;
+  return 2;
+}
+
+function canForward() {
+  if (state.beat === "proof" && !cutsAllOk()) return false;
+  if (state.beat === "stretch" && state.stretchPick == null) return false;
+  if (state.beat === "drill") return false;
+  return true;
+}
+
+function go(beat) {
+  state.beat = beat;
+  render();
+}
+
+function move(dir) {
+  const i = ORDER.indexOf(state.beat);
+  const n = i + dir;
+  if (n < 0 || n >= ORDER.length) return;
+  if (dir > 0 && !canForward()) return;
+  go(ORDER[n]);
+}
+
+function cutActions(q) {
+  const v = state.cuts[q.id];
+  if (v === "ok") return `<div class="verdict ok">这题切分正确</div>`;
+  if (v === "bad") return `<div class="verdict bad">这题切歪了，需要重切</div>`;
+  return `<div class="cut-actions">
+    <button class="btn red" type="button" data-cut="${q.id}" data-verdict="ok">切分正确</button>
+    <button class="btn light" type="button" data-cut="${q.id}" data-verdict="bad">这题切歪了</button>
+  </div>`;
+}
+
+function renderProof() {
+  const done = DATA.questions.every((q) => state.cuts[q.id]);
+  const bad = DATA.questions.some((q) => state.cuts[q.id] === "bad");
+  const foot = !done ? "" : bad
+    ? `<div class="cut-actions"><button class="btn light" type="button" data-reject>有切歪的题，打回重切</button></div>`
+    : `<div class="cut-actions"><button class="btn red" type="button" data-go="grade">三题都切对了，去判卷</button></div>`;
+  return `
+    <div class="cuts">
+      ${DATA.questions.map((q) => `
+        <article class="cut-card">
+          <div class="cut-no">切块 ${q.no.replace(".", "")}</div>
+          <p class="q-stem">${q.stem}</p>
+          <div class="stu-ans"><small>作答</small>${q.ans}</div>
+          ${cutActions(q)}
+        </article>`).join("")}
+    </div>
+    ${state.rejected ? `<p class="p-fb bad">校对打回：切分要改，改完再送校对。</p>` : ""}
+    ${foot}`;
+}
+
+function renderGradePage() {
+  const sourceHint = state.intakeMode === "file"
+    ? "本地图片 OCR 尚未实现，当前以预置练习卷继续 · 判卷只标对错"
+    : "已载入演示练习卷 · 判卷 · 2 对 1 错";
+  return `
+    <article class="paper">
+      <header class="paper-head">
+        <div>
+          <h1 class="paper-title">${DATA.paperTitle}</h1>
+          <div class="paper-sub">${sourceHint}</div>
+        </div>
+        <button class="btn red" type="button" data-go="see">只分析错题</button>
+      </header>
+      ${DATA.questions.map((q) => `
+        <div class="va-q ${q.correct ? "" : "current"}">
+          <div class="va-q-top">
+            <div style="flex:1;min-width:0">
+              <p class="q-stem"><span class="q-no">${q.no}</span>${q.stem}</p>
+              <div class="stu-ans"><small>作答</small>${q.ans}</div>
             </div>
-          </div>`).join("")}
-      </article>`;
-  } else if (state.vcStep === 2) {
-    const q2 = DATA.questions[1];
-    content = `
-      <div class="vc-cutout">
-        <span class="vc-cutout-tag">从试卷剪出的错题 · 第 2 题</span>
-        <p class="q-stem"><span class="q-no">${q2.no}</span>${q2.stem}</p>
-        <div class="stu-ans"><small>原卷作答</small>${q2.ans}</div>
-        ${renderRedAnalysis()}
-      </div>`;
-  } else {
-    content = `
-      <article class="paper" style="padding:22px 26px">
-        <h2 class="paper-title" style="font-size:18px;margin-bottom:4px">针对第 2 题的同类巩固练习</h2>
-        <p class="paper-sub" style="margin-bottom:14px">演示数据 · 对应 AI 匹配的「见龙在田」方法</p>
-        ${renderPracticeWidget()}
-      </article>`;
-  }
+            <div class="va-q-right">${q.correct
+              ? `<span class="mark-ok">✓<small>跳过</small></span>`
+              : `<span class="mark-bad">✗<small>错题</small></span>`}</div>
+          </div>
+        </div>`).join("")}
+    </article>`;
+}
 
-  const nextLabel = state.vcStep === 0
-    ? (state.intakeMode ? "进入整页判题 ›" : "跳过录入，看演示卷 ›")
-    : state.vcStep === 1 ? "看错题解析 ›" : "下一步 ›";
+function analysisRail() {
+  const at = ANALYSIS.indexOf(state.beat);
+  return `<ol class="subrail" aria-label="错题五步">${ANALYSIS.map((id, i) => {
+    const cls = i === at ? "on" : i < at ? "done" : "";
+    const who = AI_BEATS.includes(id) ? "自动" : "你来";
+    return `<li class="${cls}">${ANALYSIS_LABEL[id]}<span class="who">${who}</span></li>`;
+  }).join("")}</ol>`;
+}
+
+function playChoices(task, picked, key) {
+  const locked = picked != null && picked === task.ok;
+  return `<div class="choices">${task.opts.map((label, i) => {
+    let cls = "choice";
+    if (picked === i) cls += i === task.ok ? " ok" : " bad";
+    const dis = locked ? " disabled" : "";
+    return `<button class="choice ${cls}" type="button" data-play="${key}" data-opt="${i}"${dis}>${label}</button>`;
+  }).join("")}</div>${picked != null ? `<p class="p-fb ${picked === task.ok ? "ok" : "bad"}">${task.per[picked]}</p>` : ""}`;
+}
+
+function renderAnalysis() {
+  const q2 = DATA.questions[1];
+  const stem = `
+    <p class="q-stem"><span class="q-no">${q2.no}</span>${q2.stem}</p>
+    <div class="stu-ans"><small>原卷作答</small>${q2.ans}</div>`;
+  const a = q2.analysis;
+  let body = "";
+  if (state.beat === "see") {
+    body = `${stem}
+      <div class="red-note">
+        <div class="red-row"><span class="red-k">见题</span><span class="ai-tag">自动</span></div>
+        <div class="red-row">一路是<b>${a.aiMethod}</b>。这是分段计费：题面已经写明每一档怎么收。</div>
+      </div>`;
+  } else if (state.beat === "break") {
+    body = `${stem}
+      <div class="red-note">
+        <div class="red-row"><span class="red-k">拆题</span><span class="ai-tag">自动</span></div>
+        <div class="red-row">错在<b>审题</b>。${a.causeDetail}</div>
+        <div class="red-row">用${a.aiMethod}来解：按写明的顺序把每一档分开。练的时候盯住「哪一档用哪一个价」。</div>
+      </div>`;
+  } else if (state.beat === "solve") {
+    body = `${stem}
+      <div class="red-note">
+        <div class="red-row"><span class="red-k">解题</span><span class="ai-tag">自动</span></div>
+        <div class="red-row eq-line">${a.rightEq}</div>
+        <div class="red-row">这一招要练的那一点：3 到 10 千米仍是每千米 2 元，只有超出 10 千米才用 3 元。</div>
+      </div>`;
+  } else if (state.beat === "stretch") {
+    body = `
+      <p class="paper-sub">在会了的基础上再跨一步，不是把原题再算一遍。</p>
+      <p class="q-stem" style="margin-top:8px">${STRETCH.stem}</p>
+      ${playChoices(STRETCH, state.stretchPick, "stretch")}`;
+  } else {
+    body = `
+      <p class="paper-sub">换了包装还要认得。水费仍是同一招。</p>
+      <p class="q-stem" style="margin-top:8px">${DATA.water.stem.replace(/^同类型练手：/, "")}</p>
+      ${playChoices(DATA.water, state.drillPick, "drill")}`;
+  }
+  return `${analysisRail()}<div class="vc-cutout"><span class="vc-cutout-tag">错题 · 第 2 题 · ${ANALYSIS_LABEL[state.beat]}</span>${body}</div>`;
+}
+
+function nextLabel() {
+  if (state.beat === "intake") return state.intakeMode ? "进入分题校对 ›" : "跳过录入，看演示卷 ›";
+  if (state.beat === "proof") return "去判卷 ›";
+  if (state.beat === "grade") return "看错题 ›";
+  if (state.beat === "see") return "拆题 ›";
+  if (state.beat === "break") return "解题 ›";
+  if (state.beat === "solve") return "拓题 ›";
+  if (state.beat === "stretch") return "降题 ›";
+  return "下一步 ›";
+}
+
+function renderView() {
+  const major = majorOf(state.beat);
+  const i = ORDER.indexOf(state.beat);
+  let content = renderIntakeStep();
+  if (state.beat === "proof") content = renderProof();
+  else if (state.beat === "grade") content = renderGradePage();
+  else if (state.beat !== "intake") content = renderAnalysis();
 
   return `
     <div class="vc-wrap">
       <header class="vc-head">
-        <nav class="vc-steps" aria-label="四步审卷">
-          ${steps.map((s, i) => `<button class="vc-step ${state.vcStep === i ? "on" : ""}" type="button" data-vc-step="${i}" ${state.vcStep === i ? 'aria-current="step"' : ""}>${s}</button>`).join("")}
+        <nav class="vc-steps" aria-label="审卷步骤">
+          ${STEPS.map((s, n) => `<button class="vc-step ${n === major ? "on" : ""}" type="button" data-major="${n}" ${n === major ? 'aria-current="step"' : ""}>${s}</button>`).join("")}
         </nav>
         <button class="link-btn" type="button" data-modal="open">硬件与真实进度说明</button>
       </header>
       ${content}
       <div class="vc-nav">
-        <button class="btn light" type="button" data-vc-step="${Math.max(0, state.vcStep - 1)}" ${state.vcStep === 0 ? "disabled" : ""}>‹ 上一步</button>
+        <button class="btn light" type="button" data-move="-1" ${i === 0 ? "disabled" : ""}>‹ 上一步</button>
         <span style="font-size:12px;color:var(--mut)">${DATA.project} · 演示数据</span>
-        <button class="btn" type="button" data-vc-step="${Math.min(3, state.vcStep + 1)}" ${state.vcStep === 3 ? "disabled" : ""}>
-          ${nextLabel}
-        </button>
+        <button class="btn" type="button" data-move="1" ${!canForward() ? "disabled" : ""}>${nextLabel()}</button>
       </div>
     </div>
     ${renderModal()}`;
@@ -562,7 +654,6 @@ appEl.addEventListener("click", (e) => {
     render();
     return;
   }
-
   if (e.target.closest("[data-intake-reset]")) {
     if (state.uploadUrl) { URL.revokeObjectURL(state.uploadUrl); state.uploadUrl = ""; }
     state.intakeMode = null;
@@ -570,61 +661,61 @@ appEl.addEventListener("click", (e) => {
     render();
     return;
   }
-
-  if (e.target.closest("[data-grade]")) { state.graded = true; render(); return; }
-
-  const m = e.target.closest("[data-modal]");
-  if (m) { state.modalOpen = m.dataset.modal === "open"; render(); return; }
-
-  const pt = e.target.closest("[data-ptab]");
-  if (pt) { state.practiceTab = +pt.dataset.ptab; render(); return; }
-
-  const w = e.target.closest("[data-water]");
-  if (w && !state.waterDone) {
-    const i = +w.dataset.water;
-    state.waterPick = i;
-    if (i === DATA.water.ok) state.waterDone = true;
+  const cut = e.target.closest("[data-cut]");
+  if (cut && cut.dataset.verdict) {
+    state.cuts[cut.dataset.cut] = cut.dataset.verdict;
+    state.rejected = false;
     render();
     return;
   }
-
-  if (e.target.closest("[data-solo-go]")) { submitSolo(); return; }
-
-  const vs = e.target.closest("[data-vc-step]");
-  if (vs) { state.vcStep = +vs.dataset.vcStep; render(); return; }
+  if (e.target.closest("[data-reject]")) {
+    state.rejected = true;
+    state.beat = "proof";
+    state.cuts = { q1: null, q2: null, q3: null };
+    render();
+    return;
+  }
+  const goBtn = e.target.closest("[data-go]");
+  if (goBtn) { go(goBtn.dataset.go); return; }
+  const play = e.target.closest("[data-play]");
+  if (play) {
+    const key = play.dataset.play;
+    const task = key === "stretch" ? STRETCH : DATA.water;
+    const field = key === "stretch" ? "stretchPick" : "drillPick";
+    if (state[field] === task.ok) return;
+    state[field] = +play.dataset.opt;
+    render();
+    return;
+  }
+  const modal = e.target.closest("[data-modal]");
+  if (modal) { state.modalOpen = modal.dataset.modal === "open"; render(); return; }
+  const major = e.target.closest("[data-major]");
+  if (major) {
+    const n = +major.dataset.major;
+    if (n === 1 && state.beat === "grade") return;
+    go(["intake", "proof", "see"][n]);
+    return;
+  }
+  const mv = e.target.closest("[data-move]");
+  if (mv) move(+mv.dataset.move);
 });
 
 appEl.addEventListener("change", (e) => {
-  if (e.target.matches("[data-intake-file]")) {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    if (state.uploadUrl) URL.revokeObjectURL(state.uploadUrl);
-    state.uploadUrl = URL.createObjectURL(file);
-    state.uploadName = file.name;
-    state.intakeMode = "file";
-    render();
-  }
-});
-
-appEl.addEventListener("input", (e) => {
-  if (e.target.matches("[data-solo-in]")) state.soloVal = e.target.value;
-});
-
-function submitSolo() {
-  if (state.soloDone) return;
-  const v = parseFloat(state.soloVal);
-  if (!Number.isFinite(v)) state.soloStatus = "empty";
-  else if (Math.abs(v - DATA.solo.ans) < 1e-9) { state.soloStatus = "ok"; state.soloDone = true; }
-  else state.soloStatus = "bad";
+  if (!e.target.matches("[data-intake-file]")) return;
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (state.uploadUrl) URL.revokeObjectURL(state.uploadUrl);
+  state.uploadUrl = URL.createObjectURL(file);
+  state.uploadName = file.name;
+  state.intakeMode = "file";
   render();
-}
+});
 
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.modalOpen) { state.modalOpen = false; render(); return; }
-  if (e.key === "Enter" && e.target.matches("[data-solo-in]")) { e.preventDefault(); submitSolo(); return; }
   if (state.modalOpen || e.target.matches("input,textarea,select,[contenteditable]")) return;
-  if (e.key === "ArrowLeft" && state.vcStep > 0) { e.preventDefault(); state.vcStep--; render(); }
-  else if (e.key === "ArrowRight" && state.vcStep < 3) { e.preventDefault(); state.vcStep++; render(); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
 });
 
 render();
